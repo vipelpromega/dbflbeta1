@@ -1340,7 +1340,7 @@ begin
           union all
           select 'n' || a.id::text
             from public.anuncios a join public.usuarios x on x.id = a.de
-           where a.creado > v.anuncios_desde and a.de <> v.id and not x.suspendida
+           where a.creado > greatest(v.anuncios_desde, now() - interval '30 days') and a.de <> v.id and not x.suspendida
              and not exists (select 1 from public.anuncios_leidos l where l.usuario = v.id and l.anuncio = a.id)) n;
   return jsonb_build_object('ok', true, 'total', v_total, 'firma', v_firma);
 end $$;
@@ -1356,6 +1356,7 @@ begin
   if v.id is null then
     return jsonb_build_object('ok', false, 'error', 'sesion');
   end if;
+  perform privado.limpiar_si_toca();
   v_cant := public.notificaciones_cantidad(p_token);
   return jsonb_build_object('ok', true, 'total', v_cant -> 'total', 'firma', v_cant -> 'firma',
     'avisos', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'descripcion', d.descripcion, 'ip', d.ip, 'pais', d.pais, 'creado', d.creado)
@@ -1370,7 +1371,7 @@ begin
                 select g.seguidor, 'seguidor', g.creado, null::uuid, null::text from public.seguimientos g where g.seguido = v.id and g.aviso
                 union all
                 select a.de, 'anuncio', a.creado, a.id, a.titulo from public.anuncios a
-                 where a.creado > v.anuncios_desde and a.de <> v.id
+                 where a.creado > greatest(v.anuncios_desde, now() - interval '30 days') and a.de <> v.id
                    and not exists (select 1 from public.anuncios_leidos l where l.usuario = v.id and l.anuncio = a.id)) u
                order by creado desc limit 30) n
         join public.usuarios x on x.id = n.quien
@@ -2893,6 +2894,38 @@ revoke all on table public.mod_registro from public, anon, authenticated;
 create or replace function privado.mod_podar() returns void language sql security definer set search_path = '' as $$
   delete from public.mod_registro where id in (select id from public.mod_registro order by id desc offset 1000)
 $$;
+
+-- Limpieza automática: mensajes del chat con más de 90 días y notificaciones con más de 30 días.
+-- No hace falta programar nada: la primera acción de chat o de notificaciones que llegue pasadas 6 horas desde la última limpieza la ejecuta.
+create table if not exists public.mantenimiento (
+  clave  text primary key,
+  ultima timestamptz not null
+);
+alter table public.mantenimiento enable row level security;
+revoke all on table public.mantenimiento from public, anon, authenticated;
+
+create or replace function privado.limpiar_viejos() returns void language plpgsql security definer set search_path = '' as $$
+begin
+  -- Mensajes (sus reacciones, fijados y «eliminados para mí» se van con ellos; los reportes conservan su copia del texto).
+  -- Las conversaciones sin mensajes dejan de listarse solas.
+  delete from public.chat_mensajes where creado < now() - interval '90 days';
+  -- Notificaciones: avisos de nuevos seguidores y de dispositivos nuevos. (Los anuncios más viejos de 30 días ya no avisan.)
+  update public.seguimientos set aviso = false where aviso and creado < now() - interval '30 days';
+  delete from public.avisos_dispositivo where creado < now() - interval '30 days';
+end $$;
+
+create or replace function privado.limpiar_si_toca() returns void language plpgsql security definer set search_path = '' as $$
+declare toca boolean;
+begin
+  if exists (select 1 from public.mantenimiento where clave = 'limpieza' and ultima > now() - interval '6 hours') then return; end if;
+  with u as (
+    insert into public.mantenimiento (clave, ultima) values ('limpieza', now())
+    on conflict (clave) do update set ultima = now() where public.mantenimiento.ultima <= now() - interval '6 hours'
+    returning 1)
+  select exists (select 1 from u) into toca;
+  if toca then perform privado.limpiar_viejos(); end if;
+end $$;
+revoke all on function privado.limpiar_viejos(), privado.limpiar_si_toca() from public, anon, authenticated;
 
 -- Avisos de anuncios nuevos: solo cuentan los publicados después de «anuncios_desde» (la fecha de alta de la cuenta o de esta función)
 alter table public.usuarios add column if not exists anuncios_desde timestamptz not null default now();
@@ -4548,6 +4581,7 @@ declare v public.usuarios; t text; c public.conversaciones; n bigint; x uuid; y 
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  perform privado.limpiar_si_toca();
   t := btrim(regexp_replace(replace(coalesce(p_texto, ''), E'\r', ''), '[\x01-\x09\x0B-\x1F\x7F]', '', 'g'));
   if t = '' then return jsonb_build_object('ok', false, 'error', 'texto_vacio'); end if;
   if char_length(t) > 1000 then return jsonb_build_object('ok', false, 'error', 'texto_largo'); end if;

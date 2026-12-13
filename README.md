@@ -222,3 +222,9 @@ Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los in
 - **Panel de moderación** (solo fundadores y `@yauyo`; es la subcategoría «Moderación» del Panel, `panel.html#moderacion`; `moderacion.html` solo redirige ahí. El Panel tiene dos subcategorías en la barra lateral: Mensajes y Moderación): pestañas *Reportes* (resolver o borrar y resolver), *Conversaciones* (todas, solo lectura), *Suspendidos* (solo lectura; se reactivan en el panel de administración privado) y *Registro* (últimas 1000 acciones: reportes resueltos y mensajes o anuncios borrados por la moderación).
 - **Accesibilidad** (Configuración → Apariencia): tamaño de letra (normal / grande / muy grande, afecta al contenido de la página, no a la barra lateral ni a los menús), contraste alto y reducir animaciones. Se guardan **solo en el dispositivo**, no en la cuenta.
 - Después de actualizar hay que volver a ejecutar `supabase/schema.sql` (tablas, columnas y funciones nuevas).
+
+## Limpieza automática (mensajes y notificaciones)
+- Los **mensajes del chat se borran a los 90 días** (con sus reacciones y fijados; los reportes conservan su copia del texto). Una conversación sin mensajes deja de listarse sola.
+- Las **notificaciones se borran a los 30 días**: avisos de dispositivos nuevos, avisos de nuevos seguidores y avisos de anuncios (las solicitudes de amistad pendientes no caducan).
+- No hace falta programar nada: la primera acción de chat o de notificaciones pasadas 6 horas desde la última limpieza la ejecuta (`privado.limpiar_si_toca`, tabla `mantenimiento`). Para cambiar los plazos, edita `privado.limpiar_viejos` en `supabase/schema.sql` (y los textos de aviso: «Comunicación» y el panel de notificaciones).
+- Las personas ven un aviso pequeño: en la lista de conversaciones y al pie de la campana.

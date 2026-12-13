@@ -424,6 +424,8 @@
 
   Object.assign(EN, {"Conversaciones": "Conversations", "solo lectura": "read-only", "Volver": "Back", "Todas las conversaciones, en solo lectura.": "All conversations, read-only.", "Abrir panel de moderación": "Open moderation panel", "Reportes, conversaciones, cuentas suspendidas y registro de acciones.": "Reports, conversations, suspended accounts and action log."});
 
+  Object.assign(EN, {"Aviso: los mensajes se borran solos a los 90 días.": "Notice: messages are deleted automatically after 90 days.", "Aviso: las notificaciones se borran solas a los 30 días.": "Notice: notifications are deleted automatically after 30 days."});
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

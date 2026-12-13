@@ -1537,7 +1537,8 @@
       document.dispatchEvent(new CustomEvent("barra-menu", { detail: "notif" }));
       lista = el("div", { class: "notif-lista" });
       panel = el("div", { class: "cuenta-menu notif-menu", role: "dialog", "aria-label": "Notificaciones" },
-        el("div", { class: "notif-tit" }, "Notificaciones"), lista);
+        el("div", { class: "notif-tit" }, "Notificaciones"), lista,
+        el("p", { class: "notif-ayuda notif-retencion" }, tr("Aviso: las notificaciones se borran solas a los 30 días.")));
       vacio(tr("Cargando…"));
       document.body.appendChild(panel);
       var r = btn.getBoundingClientRect();
