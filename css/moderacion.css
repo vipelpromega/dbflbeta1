@@ -1,0 +1,20 @@
+body { --content-w: 820px; }
+.mod-card { display: flex; flex-direction: column; gap: 12px; }
+.mod-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mod-cab h2 { margin: 0; }
+.mod-tabs { display: flex; gap: 4px; }
+.mod-nota { margin: 0; }
+.mod-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mod-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; animation: mod-entra .2s ease-out both; }
+.mod-item.pend { border-color: var(--accent); }
+.mod-cabecera { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.mod-sub { font-size: 12px; color: var(--muted); }
+.mod-texto { font-size: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mod-det { font-size: 12px; font-style: italic; color: var(--muted); overflow-wrap: anywhere; }
+.mod-acc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.mod-reg { flex-direction: row; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.mod-reg .mod-hora { flex: none; font-size: 12px; color: var(--muted); min-width: 150px; }
+.mod-reg .mod-que { flex: 1; min-width: 200px; font-size: 14px; overflow-wrap: anywhere; }
+.mod-mas { align-self: center; }
+@keyframes mod-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mod-item { animation: none; } }

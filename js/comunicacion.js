@@ -522,7 +522,7 @@
     msgsEl.scrollTop = ant;
     if (abajo) msgsEl.scrollTop = msgsEl.scrollHeight;
     else if (cerca) {
-      var quieta = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var quieta = document.documentElement.getAttribute("data-movimiento") === "reducido" || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
       if (msgsEl.scrollTo && !quieta) msgsEl.scrollTo({ top: msgsEl.scrollHeight, behavior: "smooth" }); else msgsEl.scrollTop = msgsEl.scrollHeight;
     }
   }

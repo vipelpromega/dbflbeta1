@@ -1,0 +1,33 @@
+/* Accesibilidad (Configuración → Apariencia). Se carga solo si hay alguna opción activada (js/theme.js). */
+
+/* Tamaño de letra: se amplía el contenido de la página (la barra lateral se queda igual) */
+html[data-letra="grande"] { --zoom: 1.12; }
+html[data-letra="mayor"] { --zoom: 1.25; }
+html[data-letra] .page { zoom: var(--zoom, 1); }
+
+/* Contraste alto */
+html[data-contraste="alto"] {
+  --text: #ffffff; --muted: #ffffff; --faint: #f0f0f0;
+  --bg: #000000; --panel: #0a0a0a; --panel-2: #141414; --flyout: #0a0a0a; --flyout-glass: #0a0a0a;
+  --border: #ffffff; --border-2: #ffffff; --control-border: #ffffff; --control-border-bottom: #ffffff;
+  --field-border: #ffffff; --field-border-bottom: #ffffff; --focus: #ffff00;
+  --accent: #7fdcff; --danger: #ffb3bb; --ok: #8ff086;
+  --subtle-hover: rgba(255, 255, 255, .2); --control-hover: rgba(255, 255, 255, .22);
+}
+html[data-contraste="alto"][data-theme="light"] {
+  --text: #000000; --muted: #000000; --faint: #1a1a1a;
+  --bg: #ffffff; --panel: #ffffff; --panel-2: #f2f2f2; --flyout: #ffffff; --flyout-glass: #ffffff;
+  --border: #000000; --border-2: #000000; --control-border: #000000; --control-border-bottom: #000000;
+  --field-border: #000000; --field-border-bottom: #000000; --focus: #0000ee;
+  --accent: #003f8f; --danger: #8a0010; --ok: #006b1b;
+  --subtle-hover: rgba(0, 0, 0, .14); --control-hover: rgba(0, 0, 0, .16);
+}
+html[data-contraste="alto"] .page a { text-decoration: underline; }
+html[data-contraste="alto"] :focus-visible { outline: 3px solid var(--focus) !important; outline-offset: 2px !important; }
+html[data-contraste="alto"] .card, html[data-contraste="alto"] .setting-card, html[data-contraste="alto"] .chat-lateral, html[data-contraste="alto"] .chat-panel { border: 1px solid var(--border); }
+
+/* Menos movimiento */
+html[data-movimiento="reducido"] *, html[data-movimiento="reducido"] *::before, html[data-movimiento="reducido"] *::after {
+  animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}

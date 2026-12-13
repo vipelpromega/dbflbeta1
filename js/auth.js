@@ -462,6 +462,11 @@
     if (!s) return Promise.resolve({ ok: false });
     return rpc("descartar_notificacion", { p_token: s.token, p_id: id }).then(function (r) { return { ok: !!r.ok }; });
   }
+  function descartarAvisoAnuncio(id) {
+    var s = leerSesion();
+    if (!s) return Promise.resolve({ ok: false });
+    return rpc("descartar_aviso_anuncio", { p_token: s.token, p_id: id || null }).then(function (r) { return { ok: !!r.ok }; });
+  }
   function notificaciones() {
     var s = leerSesion();
     if (!s) return Promise.resolve({ ok: false });
@@ -509,6 +514,7 @@
     detalle_largo: "El detalle es demasiado largo (máximo 200 caracteres).",
     ya_reportado: "Ya reportaste este mensaje.",
     limite_reportes: "Has enviado demasiados reportes. Inténtalo más tarde.",
+    emoji: "Esa reacción no está permitida.",
     propio: "No puedes reportar tus propios mensajes.",
     tiempo: "Ya pasaron más de 15 minutos: este mensaje ya no se puede editar.",
     responde: "El mensaje al que respondes ya no existe.",
@@ -952,6 +958,11 @@
     chatBorrarVarios: function (ids) { return conSesion("chat_borrar_varios", { p_ids: ids }); },
     chatReportar: function (id, motivo, detalle) { return conSesion("chat_reportar", { p_id: id, p_motivo: motivo, p_detalle: detalle || "" }); },
     chatModReportes: function () { return conSesion("chat_mod_reportes", {}); },
+    reaccionarAnuncio: function (id, emoji) { return conSesion("reaccionar_anuncio", { p_id: id, p_emoji: emoji }); },
+    descartarAvisoAnuncio: function (id) { return conSesion("descartar_aviso_anuncio", { p_id: id || null }); },
+    modResumen: function () { return conSesion("mod_resumen", {}); },
+    modSuspendidos: function () { return conSesion("mod_suspendidos", {}); },
+    modRegistro: function (antes) { return conSesion("mod_registro_acciones", { p_antes: antes || null }); },
     chatModResolver: function (id, borrar) { return conSesion("chat_mod_resolver", { p_id: id, p_borrar: !!borrar }); },
     chatEditar: function (id, texto) { return conSesion("chat_editar", { p_id: id, p_texto: texto }); },
     chatReaccionar: function (id, emoji) { return conSesion("chat_reaccionar", { p_id: id, p_emoji: emoji }); },
@@ -1384,7 +1395,7 @@
       btn.setAttribute("aria-label", t); btn.setAttribute("data-tooltip", t);
     }
     function textoDe(it) {
-      return it.tipo === "mejor" ? "quiere ser tu mejor amigo" : it.tipo === "seguidor" ? "empezó a seguirte" : "te envió una solicitud de amistad";
+      return it.tipo === "mejor" ? "quiere ser tu mejor amigo" : it.tipo === "seguidor" ? "empezó a seguirte" : it.tipo === "anuncio" ? "publicó un anuncio" : "te envió una solicitud de amistad";
     }
     // Baja la lista: pinta el panel si está abierto y muestra como sub-notificación lo que no se había visto
     function sincronizar() {
@@ -1401,7 +1412,7 @@
         if (!primera) {
           nuevas.slice(0, 3).forEach(function (it) {
             if (it.tipo === "dispositivo") { toast({ icono: ICONOS.dispositivo, tipo: "aviso", ms: 5000, texto: tr("Nuevo inicio de sesión") + ": " + descDispositivo(it.descripcion), href: "configuracion.html#cuenta" }); return; }
-            toast({ nombre: it.nombre, admin: it.admin, fundador: it.fundador, roles: it.roles, usuario: it.usuario, avatar: it.avatar, texto: tr(textoDe(it)), href: "perfil.html?id=" + encodeURIComponent(it.id), tipo: it.tipo });
+            toast({ nombre: it.nombre, admin: it.admin, fundador: it.fundador, roles: it.roles, usuario: it.usuario, avatar: it.avatar, texto: tr(textoDe(it)) + (it.tipo === "anuncio" ? ": " + it.titulo : ""), href: it.tipo === "anuncio" ? "anuncios.html" : "perfil.html?id=" + encodeURIComponent(it.id), tipo: it.tipo });
           });
           try { window.dispatchEvent(new Event("notif-cambio")); } catch (e) { /* nada */ }
         }
@@ -1465,8 +1476,9 @@
       var msg = el("p", { class: "f-error notif-msg", role: "alert" });
       var f = el("div", { class: "notif-fila", "data-clave": clave(it) }, av,
         el("div", { class: "notif-cuerpo" }, el("div", { class: "notif-linea" }, nombre, insig, document.createTextNode(" "), txt), botones, msg));
-      var ok = el("button", { type: "button", class: "btn notif-acepta" }, tipo === "mejor" ? "Aceptar mejor amigo" : tipo === "seguidor" ? "Ver perfil" : "Aceptar amigo");
-      var no = el("button", { type: "button", class: "btn secondary notif-rechaza" }, tipo === "seguidor" ? "Descartar" : "Rechazar");
+      var ok = el("button", { type: "button", class: "btn notif-acepta" }, tipo === "mejor" ? "Aceptar mejor amigo" : tipo === "seguidor" ? "Ver perfil" : tipo === "anuncio" ? "Ver anuncio" : "Aceptar amigo");
+      var no = el("button", { type: "button", class: "btn secondary notif-rechaza" }, tipo === "seguidor" || tipo === "anuncio" ? "Descartar" : "Rechazar");
+      if (tipo === "anuncio") f.querySelector(".notif-cuerpo").insertBefore(el("p", { class: "notif-ayuda" }, it.titulo), botones);
       botones.appendChild(ok); botones.appendChild(no);
       function listo() {
         f.classList.add("sale");
@@ -1480,7 +1492,10 @@
           listo();
         });
       }
-      if (tipo === "seguidor") {
+      if (tipo === "anuncio") {
+        ok.addEventListener("click", function () { descartarAvisoAnuncio(it.ref).then(function () { location.href = "anuncios.html"; }); });
+        no.addEventListener("click", function () { resolver(function () { return descartarAvisoAnuncio(it.ref); }); });
+      } else if (tipo === "seguidor") {
         ok.addEventListener("click", function () { descartarNotificacion(it.id).then(function () { location.href = "perfil.html?id=" + encodeURIComponent(it.id); }); });
         no.addEventListener("click", function () { resolver(function () { return descartarNotificacion(it.id); }); });
       } else {

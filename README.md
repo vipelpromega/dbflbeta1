@@ -215,3 +215,10 @@ Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los in
 - **Moderación**: fundadores y `@yauyo` ven la pestaña «Moderación» (todas las conversaciones, solo lectura sin marcar como leído) y pueden borrar cualquier mensaje. Los mensajes no están cifrados de extremo a extremo.
 - Límites: 20 mensajes por minuto y 10 conversaciones nuevas por hora por cuenta.
 - Seguridad: las tablas `conversaciones` y `chat_mensajes` no tienen permisos; todo pasa por RPC (`chat_*`) que comprueban sesión y participación. **Vuelve a ejecutar `supabase/schema.sql`.**
+
+## Avisos de anuncios, reacciones, panel de moderación y accesibilidad
+- **Anuncios nuevos en notificaciones**: al publicarse un anuncio aparece en la campana (y como sub-notificación arriba a la derecha) con «Ver anuncio» / «Descartar». Solo avisa de anuncios publicados después de que la cuenta existía; entrar en Anuncios los marca todos como vistos. Quien publica no se avisa a sí mismo.
+- **Reacciones en anuncios** (👍 ❤️ 😂 😮 😢 🙏): una por persona; tocar la tuya la quita y tocar otra la cambia. Los invitados las ven pero no pueden reaccionar.
+- **Panel de moderación** (`moderacion.html`, solo fundadores y `@yauyo`; enlace «Panel» en Comunicación): pestañas *Reportes* (resolver o borrar y resolver), *Suspendidos* (solo lectura; se reactivan en el panel de administración privado) y *Registro* (últimas 1000 acciones: reportes resueltos y mensajes o anuncios borrados por la moderación).
+- **Accesibilidad** (Configuración → Apariencia): tamaño de letra (normal / grande / muy grande, afecta al contenido de la página, no a la barra lateral ni a los menús), contraste alto y reducir animaciones. Se guardan **solo en el dispositivo**, no en la cuenta.
+- Después de actualizar hay que volver a ejecutar `supabase/schema.sql` (tablas, columnas y funciones nuevas).

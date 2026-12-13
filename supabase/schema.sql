@@ -1336,7 +1336,12 @@ begin
           union all
           select 'd' || d.id::text
             from public.avisos_dispositivo d
-           where d.usuario_id = v.id and not d.visto) n;
+           where d.usuario_id = v.id and not d.visto
+          union all
+          select 'n' || a.id::text
+            from public.anuncios a join public.usuarios x on x.id = a.de
+           where a.creado > v.anuncios_desde and a.de <> v.id and not x.suspendida
+             and not exists (select 1 from public.anuncios_leidos l where l.usuario = v.id and l.anuncio = a.id)) n;
   return jsonb_build_object('ok', true, 'total', v_total, 'firma', v_firma);
 end $$;
 
@@ -1358,11 +1363,15 @@ begin
                           from public.avisos_dispositivo d where d.usuario_id = v.id and not d.visto), '[]'::jsonb),
     'items', coalesce((
       select jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'avatar', x.avatar, 'usuario', x.usuario,
-                                          'tipo', n.tipo, 'creado', n.creado, 'admin', x.es_admin_web, 'fundador', x.es_fundador, 'roles', privado.roles_de(x.id)) order by n.creado desc, x.id)
+                                          'tipo', n.tipo, 'creado', n.creado, 'ref', n.ref, 'titulo', n.titulo, 'admin', x.es_admin_web, 'fundador', x.es_fundador, 'roles', privado.roles_de(x.id)) order by n.creado desc, x.id)
         from (select * from (
-                select s.de as quien, s.tipo, s.creado from public.solicitudes_amistad s where s.para = v.id
+                select s.de as quien, s.tipo, s.creado, null::uuid as ref, null::text as titulo from public.solicitudes_amistad s where s.para = v.id
                 union all
-                select g.seguidor, 'seguidor', g.creado from public.seguimientos g where g.seguido = v.id and g.aviso) u
+                select g.seguidor, 'seguidor', g.creado, null::uuid, null::text from public.seguimientos g where g.seguido = v.id and g.aviso
+                union all
+                select a.de, 'anuncio', a.creado, a.id, a.titulo from public.anuncios a
+                 where a.creado > v.anuncios_desde and a.de <> v.id
+                   and not exists (select 1 from public.anuncios_leidos l where l.usuario = v.id and l.anuncio = a.id)) u
                order by creado desc limit 30) n
         join public.usuarios x on x.id = n.quien
        where not x.suspendida), '[]'::jsonb));
@@ -2869,6 +2878,81 @@ create table if not exists public.anuncios (
 create index if not exists anuncios_creado_idx on public.anuncios (creado desc);
 alter table public.anuncios enable row level security;
 
+-- Registro de acciones de moderación (últimas 1000): quién hizo qué y sobre quién
+create table if not exists public.mod_registro (
+  id            bigint generated always as identity primary key,
+  cuando        timestamptz not null default now(),
+  actor         uuid references public.usuarios (id) on delete set null,
+  actor_usuario text not null,
+  accion        text not null check (accion in ('resolver_reporte', 'borrar_mensaje', 'borrar_anuncio')),
+  objetivo      text not null default '',
+  detalle       text not null default ''
+);
+alter table public.mod_registro enable row level security;
+revoke all on table public.mod_registro from public, anon, authenticated;
+create or replace function privado.mod_podar() returns void language sql security definer set search_path = '' as $$
+  delete from public.mod_registro where id in (select id from public.mod_registro order by id desc offset 1000)
+$$;
+
+-- Avisos de anuncios nuevos: solo cuentan los publicados después de «anuncios_desde» (la fecha de alta de la cuenta o de esta función)
+alter table public.usuarios add column if not exists anuncios_desde timestamptz not null default now();
+create table if not exists public.anuncios_leidos (
+  usuario uuid not null references public.usuarios (id) on delete cascade,
+  anuncio uuid not null references public.anuncios (id) on delete cascade,
+  primary key (usuario, anuncio)
+);
+alter table public.anuncios_leidos enable row level security;
+revoke all on table public.anuncios_leidos from public, anon, authenticated;
+
+-- Reacciones a los anuncios (una por persona; tocar la misma la quita)
+create table if not exists public.anuncio_reacciones (
+  anuncio uuid not null references public.anuncios (id) on delete cascade,
+  usuario uuid not null references public.usuarios (id) on delete cascade,
+  emoji   text not null check (emoji in ('👍', E'\u2764\uFE0F', '😂', '😮', '😢', '🙏')),
+  creado  timestamptz not null default now(),
+  primary key (anuncio, usuario)
+);
+alter table public.anuncio_reacciones enable row level security;
+revoke all on table public.anuncio_reacciones from public, anon, authenticated;
+
+create or replace function privado.anuncio_rx(p_id uuid, p_uid uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('e', t.e, 'n', t.n, 'yo', t.yo) order by t.n desc, t.e), '[]'::jsonb)
+    from (select r.emoji e, count(*) n, coalesce(bool_or(r.usuario = p_uid), false) yo from public.anuncio_reacciones r where r.anuncio = p_id group by r.emoji) t
+$$;
+
+create or replace function public.reaccionar_anuncio(p_token text, p_id uuid, p_emoji text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; previa text;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_emoji is null or p_emoji not in ('👍', E'\u2764\uFE0F', '😂', '😮', '😢', '🙏') then return jsonb_build_object('ok', false, 'error', 'emoji'); end if;
+  if not exists (select 1 from public.anuncios where id = p_id) then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  select emoji into previa from public.anuncio_reacciones where anuncio = p_id and usuario = v.id;
+  if previa = p_emoji then
+    delete from public.anuncio_reacciones where anuncio = p_id and usuario = v.id;
+  else
+    insert into public.anuncio_reacciones (anuncio, usuario, emoji) values (p_id, v.id, p_emoji)
+      on conflict (anuncio, usuario) do update set emoji = excluded.emoji, creado = now();
+  end if;
+  return jsonb_build_object('ok', true, 'rx', privado.anuncio_rx(p_id, v.id));
+end $$;
+
+-- Descartar el aviso de un anuncio, o marcarlos todos como vistos (al abrir Anuncios)
+create or replace function public.descartar_aviso_anuncio(p_token text, p_id uuid default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  insert into public.anuncios_leidos (usuario, anuncio)
+    select v.id, a.id from public.anuncios a
+     where a.creado > v.anuncios_desde and (p_id is null or a.id = p_id)
+    on conflict do nothing;
+  return jsonb_build_object('ok', true);
+end $$;
+
 create or replace function public.publicar_anuncio(p_token text, p_titulo text, p_texto text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; ti text; tx text; n uuid;
@@ -2900,6 +2984,7 @@ begin
   return jsonb_build_object('ok', true, 'puede', puede, 'items', coalesce((
     select jsonb_agg(x order by x_creado desc) from (
       select jsonb_build_object('id', a.id, 'titulo', a.titulo, 'texto', a.texto, 'creado', a.creado,
+               'rx', privado.anuncio_rx(a.id, v.id),
                'de', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'avatar', u.avatar, 'usuario', u.usuario,
                        'admin', u.es_admin_web, 'fundador', u.es_fundador, 'roles', privado.roles_de(u.id))) as x,
              a.creado as x_creado
@@ -2915,6 +3000,9 @@ begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   if not privado.puede_anunciar(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  insert into public.mod_registro (actor, actor_usuario, accion, objetivo, detalle)
+    select v.id, v.usuario, 'borrar_anuncio', u.usuario, left(a.titulo, 80)
+      from public.anuncios a join public.usuarios u on u.id = a.de where a.id = p_id and a.de <> v.id;
   delete from public.anuncios where id = p_id;
   get diagnostics n = row_count;
   if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
@@ -4573,6 +4661,11 @@ begin
   select * into m from public.chat_mensajes where id = p_id;
   if m.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   if m.de <> v.id and not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  if m.de <> v.id then
+    insert into public.mod_registro (actor, actor_usuario, accion, objetivo, detalle)
+      select v.id, v.usuario, 'borrar_mensaje', u.usuario, left(m.texto, 60) from public.usuarios u where u.id = m.de;
+    perform privado.mod_podar();
+  end if;
   delete from public.chat_mensajes where id = p_id;
   return jsonb_build_object('ok', true);
 end $$;
@@ -4710,6 +4803,12 @@ begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   if p_ids is null or cardinality(p_ids) = 0 or cardinality(p_ids) > 100 then return jsonb_build_object('ok', false, 'error', 'limite'); end if;
+  if privado.puede_eventos(v.id) then
+    insert into public.mod_registro (actor, actor_usuario, accion, objetivo, detalle)
+      select v.id, v.usuario, 'borrar_mensaje', u.usuario, left(m.texto, 60)
+        from public.chat_mensajes m join public.usuarios u on u.id = m.de where m.id = any (p_ids) and m.de <> v.id;
+    perform privado.mod_podar();
+  end if;
   delete from public.chat_mensajes where id = any (p_ids) and (de = v.id or privado.puede_eventos(v.id));
   get diagnostics k = row_count;
   if k = 0 then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
@@ -4767,9 +4866,61 @@ begin
   select * into r from public.chat_reportes where id = p_id;
   if r.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   update public.chat_reportes set estado = 'resuelto' where msg = r.msg;
-  if coalesce(p_borrar, false) then delete from public.chat_mensajes where id = r.msg; end if;
+  insert into public.mod_registro (actor, actor_usuario, accion, objetivo, detalle)
+    select v.id, v.usuario, 'resolver_reporte', u.usuario, left(r.texto, 60) from public.usuarios u where u.id = r.autor;
+  if coalesce(p_borrar, false) then
+    insert into public.mod_registro (actor, actor_usuario, accion, objetivo, detalle)
+      select v.id, v.usuario, 'borrar_mensaje', u.usuario, left(r.texto, 60) from public.usuarios u where u.id = r.autor
+       and exists (select 1 from public.chat_mensajes where id = r.msg);
+    delete from public.chat_mensajes where id = r.msg;
+  end if;
+  perform privado.mod_podar();
   return jsonb_build_object('ok', true);
 end $$;
+
+-- Panel de moderación (fundadores y @yauyo): resumen, cuentas suspendidas y registro de acciones
+create or replace function public.mod_resumen(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  return jsonb_build_object('ok', true,
+    'reportes', (select count(*) from public.chat_reportes where estado = 'pendiente'),
+    'suspendidas', (select count(*) from public.usuarios where suspendida),
+    'acciones', (select count(*) from public.mod_registro where cuando > now() - interval '7 days'));
+end $$;
+
+create or replace function public.mod_suspendidos(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  return jsonb_build_object('ok', true, 'usuarios', coalesce((
+    select jsonb_agg(jsonb_build_object('id', u.id, 'usuario', u.usuario, 'nombre', u.nombre, 'desde', u.suspendida_en) order by u.suspendida_en desc nulls last)
+      from (select * from public.usuarios where suspendida order by suspendida_en desc nulls last limit 200) u), '[]'::jsonb));
+end $$;
+
+create or replace function public.mod_registro_acciones(p_token text, p_antes bigint default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  return jsonb_build_object('ok', true, 'items', coalesce((
+    select jsonb_agg(jsonb_build_object('id', r.id, 'cuando', r.cuando, 'actor', r.actor_usuario, 'accion', r.accion, 'objetivo', r.objetivo, 'detalle', r.detalle) order by r.id desc)
+      from (select * from public.mod_registro where p_antes is null or id < p_antes order by id desc limit 100) r), '[]'::jsonb));
+end $$;
+
+revoke all on function privado.mod_podar(), privado.anuncio_rx(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.mod_resumen(text), public.mod_suspendidos(text), public.mod_registro_acciones(text, bigint),
+  public.reaccionar_anuncio(text, uuid, text), public.descartar_aviso_anuncio(text, uuid) from public, anon, authenticated;
+grant execute on function public.mod_resumen(text), public.mod_suspendidos(text), public.mod_registro_acciones(text, bigint),
+  public.reaccionar_anuncio(text, uuid, text), public.descartar_aviso_anuncio(text, uuid) to anon, authenticated;
 
 revoke all on function privado.chat_visible(bigint, uuid) from public, anon, authenticated;
 revoke all on function privado.puede_escribir(uuid, uuid), privado.chat_no_leidos(uuid), privado.chat_estado(uuid, uuid),

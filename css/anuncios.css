@@ -28,3 +28,18 @@ a.anuncio-nombre:hover .anuncio-n { text-decoration: underline; }
 .anuncio-texto { margin: 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .anuncio-borrar { flex: none; }
 @media (max-width: 480px) { .anuncio { padding: 14px; } }
+
+/* Reacciones */
+.anuncio-rx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.anuncio-rx-ficha, .anuncio-rx-mas, .anuncio-rx-e { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; font: inherit; font-size: 14px; color: var(--text); background: var(--control); border: 1px solid var(--control-border); border-radius: 14px; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.anuncio-rx-ficha:hover:not(:disabled), .anuncio-rx-mas:hover, .anuncio-rx-e:hover { background: var(--control-hover); }
+.anuncio-rx-ficha:disabled { cursor: default; opacity: .85; }
+.anuncio-rx-ficha.yo { background: var(--accent-bg); color: var(--on-accent); border-color: transparent; }
+.anuncio-rx-n { font-size: 12px; font-weight: 600; }
+.anuncio-rx-mas { padding: 0 8px; color: var(--muted); }
+.anuncio-rx-mas svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.anuncio-rx-op { display: inline-flex; gap: 2px; padding: 2px; background: var(--flyout); border: 1px solid var(--border); border-radius: 16px; animation: anuncio-rx-sale .14s ease-out both; }
+.anuncio-rx-op[hidden] { display: none; }
+.anuncio-rx-e { height: 28px; width: 32px; padding: 0; justify-content: center; font-size: 17px; background: transparent; border-color: transparent; border-radius: 50%; }
+.anuncio-rx button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes anuncio-rx-sale { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }

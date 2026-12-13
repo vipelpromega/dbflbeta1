@@ -420,6 +420,8 @@
 
   Object.assign(EN, {"a.m.": "AM", "p.m.": "PM", "Enviado": "Sent"});
 
+  Object.assign(EN, {"Reaccionar": "React", "Tamaño de letra": "Text size", "Grande": "Large", "Muy grande": "Extra large", "Contraste alto": "High contrast", "Reducir animaciones": "Reduce animations", "Ver anuncio": "View announcement", "Descartar": "Dismiss", "publicó un anuncio": "posted an announcement", "Moderación": "Moderation", "Suspendidos": "Suspended", "Registro": "Log", "Panel": "Panel", "Panel de moderación": "Moderation panel", "Volver a Comunicación": "Back to Communication", "No hay cuentas suspendidas.": "There are no suspended accounts.", "Suspendida desde": "Suspended since", "Suspendida": "Suspended", "Todavía no hay acciones registradas.": "No actions logged yet.", "Cargar más": "Load more", "resolvió un reporte sobre": "resolved a report about", "borró un mensaje de": "deleted a message from", "borró un anuncio de": "deleted an announcement from", "Mensajes que otras personas han reportado. Los pendientes salen primero.": "Messages other people have reported. Pending ones come first.", "Para reactivar una cuenta usa el panel de administración (pide la contraseña maestra).": "To reactivate an account use the administration panel (it asks for the master password).", "Últimas acciones de moderación: reportes resueltos y mensajes o anuncios borrados por la moderación.": "Latest moderation actions: resolved reports and messages or announcements deleted by moderation."});
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

@@ -124,8 +124,33 @@
     avisar();
   }
 
+  /* ---------- Accesibilidad: tamaño de letra, contraste alto y menos movimiento (solo en este dispositivo) ---------- */
+  var LETRAS = { normal: 1, grande: 1.12, mayor: 1.25 };
+  function leer(k, validos, def) { try { var v = localStorage.getItem(k); return validos.indexOf(v) >= 0 ? v : def; } catch (e) { return def; } }
+  function guardar(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
+  function leerLetra() { return leer("letra", ["normal", "grande", "mayor"], "normal"); }
+  function leerContraste() { return leer("contraste", ["alto"], null) === "alto"; }
+  function leerMovimiento() { return leer("movimiento", ["reducido"], null) === "reducido"; }
+  function aplicarAccesibilidad() {
+    var l = leerLetra(), c = leerContraste(), m = leerMovimiento();
+    if (l !== "normal") root.setAttribute("data-letra", l); else root.removeAttribute("data-letra");
+    if (c) root.setAttribute("data-contraste", "alto"); else root.removeAttribute("data-contraste");
+    if (m) root.setAttribute("data-movimiento", "reducido"); else root.removeAttribute("data-movimiento");
+    root.style.setProperty("--zoom", String(LETRAS[l]));
+    if ((l !== "normal" || c || m) && !document.getElementById("css-accesibilidad")) {
+      var k = document.createElement("link"); k.rel = "stylesheet"; k.href = "css/accesibilidad.css"; k.id = "css-accesibilidad";
+      (document.head || root).appendChild(k);
+    }
+  }
+  function cambioAcc() { aplicarAccesibilidad(); try { window.dispatchEvent(new Event("a11y-cambio")); } catch (e) { /* nada */ } }
+  function setLetra(v) { if (!LETRAS[v]) return; guardar("letra", v === "normal" ? null : v); cambioAcc(); }
+  function setContraste(on) { guardar("contraste", on ? "alto" : null); cambioAcc(); }
+  function setMovimiento(on) { guardar("movimiento", on ? "reducido" : null); cambioAcc(); }
+
   apply();
+  aplicarAccesibilidad();
   aplicarBlur();
   aplicarAcento(leerAcento());
-  window.Theme = { get: read, set: set, getAccent: leerAcento, setAccent: setAcento, getBlur: leerBlur, setBlur: setBlur };
+  window.Theme = { get: read, set: set, getAccent: leerAcento, setAccent: setAcento, getBlur: leerBlur, setBlur: setBlur,
+    getLetra: leerLetra, setLetra: setLetra, getContraste: leerContraste, setContraste: setContraste, getMovimiento: leerMovimiento, setMovimiento: setMovimiento };
 })();

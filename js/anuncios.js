@@ -36,8 +36,41 @@
         b.addEventListener("click", function () { confirmarBorrado(a); });
         cab.appendChild(b);
       }
-      li.append(cab, el("h3", "", a.titulo), el("p", "anuncio-texto", a.texto));
+      li.append(cab, el("h3", "", a.titulo), el("p", "anuncio-texto", a.texto), reacciones(a));
       return li;
+    }
+    // Reacciones: fichas con las que ya hay (tocar la tuya la quita) y un botón para añadir la tuya
+    var EMOJIS = ["\u{1F44D}", "\u2764\uFE0F", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F64F}"];
+    function reacciones(a) {
+      var caja = el("div", "anuncio-rx");
+      var miembro = A.estado() === "usuario";
+      function pintar() {
+        caja.textContent = "";
+        (a.rx || []).forEach(function (x) {
+          if (EMOJIS.indexOf(x.e) < 0) return;
+          var c = el("button", "anuncio-rx-ficha" + (x.yo ? " yo" : "")); c.type = "button"; c.disabled = !miembro;
+          c.appendChild(el("span", "", x.e)); c.appendChild(el("span", "anuncio-rx-n", String(x.n)));
+          c.setAttribute("aria-pressed", String(!!x.yo)); c.setAttribute("aria-label", x.e + " " + x.n);
+          c.addEventListener("click", function () { enviar(x.e); });
+          caja.appendChild(c);
+        });
+        if (!miembro) return;
+        var mas = el("button", "anuncio-rx-mas"); mas.type = "button"; mas.setAttribute("aria-label", t("Reaccionar")); mas.setAttribute("aria-expanded", "false"); mas.setAttribute("data-tooltip", t("Reaccionar"));
+        mas.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>';
+        var fila = el("span", "anuncio-rx-op"); fila.hidden = true;
+        EMOJIS.forEach(function (e) { var b = el("button", "anuncio-rx-e", e); b.type = "button"; b.setAttribute("aria-label", e); b.addEventListener("click", function () { enviar(e); }); fila.appendChild(b); });
+        mas.addEventListener("click", function () { fila.hidden = !fila.hidden; mas.setAttribute("aria-expanded", String(!fila.hidden)); });
+        caja.appendChild(mas); caja.appendChild(fila);
+      }
+      function enviar(e) {
+        err.textContent = "";
+        A.reaccionarAnuncio(a.id, e).then(function (r) {
+          if (r && r.ok) { a.rx = r.rx || []; huella = ""; pintar(); }
+          else err.textContent = A.textoError((r && r.error) || "error");
+        });
+      }
+      pintar();
+      return caja;
     }
     function confirmarBorrado(a) {
       var c = el("div");
@@ -56,7 +89,7 @@
     function cargar(forzar) {
       return A.listarAnuncios().then(function (r) {
         if (!r.ok) return;
-        var items = r.items || [], h = (r.puede ? "1" : "0") + items.map(function (a) { return a.id; }).join(",");
+        var items = r.items || [], h = (r.puede ? "1" : "0") + items.map(function (a) { return a.id + JSON.stringify(a.rx || []); }).join(",");
         puede = !!r.puede; nuevo.hidden = !puede;
         // Marca como visto lo más reciente (quita el punto de la barra)
         if (items[0]) { try { localStorage.setItem(K_VISTO, items[0].creado); } catch (e) { /* nada */ } }
@@ -86,7 +119,8 @@
       });
     });
     cargar(true);
-    setInterval(function () { if (!document.hidden && !document.querySelector(".tarjeta-fondo")) cargar(false); }, 15000);
+    if (A.estado() === "usuario" && A.descartarAvisoAnuncio) A.descartarAvisoAnuncio();   // ya los has visto: se quitan de las notificaciones
+    setInterval(function () { if (!document.hidden && !document.querySelector(".tarjeta-fondo") && !document.querySelector(".anuncio-rx-op:not([hidden])")) cargar(false); }, 15000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) cargar(false); });
   });
 })();
