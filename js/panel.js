@@ -12,6 +12,7 @@
 
     function mostrarPanel(puede) { $("panel-contenido").hidden = !puede; $("panel-sin-acceso").hidden = puede; }
     mostrarPanel(A.tienePanel());
+    A.modResumen().then(function (r) { if (r && r.ok) { $("tarjeta-moderacion").hidden = false; $("panel-contenido").hidden = false; $("panel-sin-acceso").hidden = true; } });
 
     // El cuadro empieza con una línea y crece según se escribe
     function ajustar() {

@@ -17,7 +17,7 @@
     if (!A || A.estado() !== "usuario") return;   // los invitados ven el aviso de acceso de auth.js
     var lista = $("mod-vista"), vacio = $("mod-vacio"), err = $("mod-error"), nota = $("mod-nota"), mas = $("mod-mas");
     var vista = "rep", ultimoReg = null, hayMasReg = false;
-    var tabs = { rep: $("mtab-rep"), sus: $("mtab-sus"), reg: $("mtab-reg") };
+    var tabs = { rep: $("mtab-rep"), con: $("mtab-con"), sus: $("mtab-sus"), reg: $("mtab-reg") };
 
     function mostrar(puede) { $("mod-contenido").hidden = !puede; $("mod-sin-acceso").hidden = puede; }
     function estado(txt) { vacio.hidden = !txt; vacio.textContent = txt || ""; }
@@ -68,6 +68,36 @@
         lista.appendChild(li);
       });
     }
+    function pintarConversaciones(items) {
+      lista.textContent = ""; mas.hidden = true;
+      estado(items.length ? "" : t("No hay conversaciones."));
+      items.forEach(function (c) {
+        var li = el("li", "mod-item mod-clic");
+        var b = el("button", "mod-conv"); b.type = "button";
+        b.appendChild(el("span", "mod-cabecera", "@" + c.a.usuario + " ↔ @" + c.b.usuario));
+        b.appendChild(el("span", "mod-sub", fecha(c.en)));
+        b.appendChild(el("span", "mod-texto", c.texto || ""));
+        b.addEventListener("click", function () { abrirConv(c); });
+        li.appendChild(b); lista.appendChild(li);
+      });
+    }
+    function abrirConv(c) {
+      err.textContent = "";
+      A.chatModMensajes(c.id).then(function (r) {
+        if (!r || !r.ok) { err.textContent = A.textoError((r && r.error) || "error"); return; }
+        lista.textContent = ""; estado("");
+        nota.textContent = "@" + r.a.usuario + " ↔ @" + r.b.usuario + " · " + t("solo lectura");
+        var v = el("li", "mod-item"); var bv = el("button", "btn secondary", t("Volver")); bv.type = "button";
+        bv.addEventListener("click", function () { cargar(false); }); v.appendChild(bv); lista.appendChild(v);
+        (r.mensajes || []).forEach(function (m) {
+          var li = el("li", "mod-item");
+          li.appendChild(el("div", "mod-cabecera", "@" + (m.de === r.a.id ? r.a.usuario : r.b.usuario)));
+          li.appendChild(el("div", "mod-texto", m.texto));
+          li.appendChild(el("div", "mod-sub", fecha(m.creado)));
+          lista.appendChild(li);
+        });
+      });
+    }
     function pintarRegistro(items, añadir) {
       if (!añadir) lista.textContent = "";
       estado(lista.children.length || items.length ? "" : t("Todavía no hay acciones registradas."));
@@ -87,6 +117,10 @@
       if (vista === "rep") {
         nota.textContent = t("Mensajes que otras personas han reportado. Los pendientes salen primero.");
         return A.chatModReportes().then(function (r) { if (vista === "rep" && r.ok) pintarReportes(r.reportes || []); else if (!r.ok) err.textContent = A.textoError(r.error); });
+      }
+      if (vista === "con") {
+        nota.textContent = t("Todas las conversaciones, en solo lectura.");
+        return A.chatModConversaciones().then(function (r) { if (vista === "con" && r.ok) pintarConversaciones(r.conversaciones || []); else if (!r.ok) err.textContent = A.textoError(r.error); });
       }
       if (vista === "sus") {
         nota.textContent = t("Para reactivar una cuenta usa el panel de administración (pide la contraseña maestra).");

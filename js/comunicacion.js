@@ -17,7 +17,7 @@
   var lUl = $("chat-convs"), lVacio = $("chat-vacio"), resUl = $("chat-res"), q = $("chat-q"),
       ph = $("chat-ph"), abierto = $("chat-abierto"), msgsEl = $("chat-msgs"), form = $("chat-form"), txt = $("chat-texto"),
       btnEnviar = $("chat-enviar"), errEl = $("chat-error"), noPuede = $("chat-nopuede"), modAviso = $("chat-mod-aviso"),
-      tabs = $("chat-tabs"), lErr = $("chat-lista-error"), fijadoBtn = $("chat-fijado"), selBar = $("chat-sel"), toastEl = $("chat-toast"),
+      lErr = $("chat-lista-error"), fijadoBtn = $("chat-fijado"), selBar = $("chat-sel"), toastEl = $("chat-toast"),
       citaBar = $("chat-cita"), citaTipo = $("chat-cita-tipo"), citaTxt = $("chat-cita-txt"),
       bBtn = $("chat-busca-btn"), bBar = $("chat-busca-barra"), bQ = $("chat-busca-q"), bRes = $("chat-busca-res");
   var EMOJIS = ["\u{1F44D}", "\u2764\uFE0F", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F64F}"];
@@ -251,10 +251,10 @@
       }
     }, function () { cargandoLista = false; });
   }
-  function mostrarTabs(v) { esMod = v; tabs.hidden = !v; }
+  function mostrarTabs(v) { esMod = v; }
   function contarReportes(n) {
     contRep = n;
-    $("tab-rep").textContent = tr("Reportes") + (n > 0 ? " (" + n + ")" : "");
+
   }
   var MOTIVOS = { spam: "Spam o publicidad", acoso: "Acoso o insultos", inapropiado: "Contenido inapropiado", otro: "Otro motivo" };
   function pintarReportes() {
@@ -928,18 +928,12 @@
   function cambiarModo(m, silencio) {
     if (m === modo) return;
     modo = m;
-    $("tab-mis").setAttribute("aria-selected", String(m === "mis"));
-    $("tab-mod").setAttribute("aria-selected", String(m === "mod"));
-    $("tab-rep").setAttribute("aria-selected", String(m === "rep"));
     $("chat-buscar").classList.toggle("oculto", m !== "mis");
     pintarResultados(null);
     convs = []; reportes = []; huellaLista = ""; pintarLista();
     if (!silencio) cerrarChat();
     cargarLista();
   }
-  $("tab-mis").addEventListener("click", function () { cambiarModo("mis"); });
-  $("tab-mod").addEventListener("click", function () { cambiarModo("mod"); });
-  $("tab-rep").addEventListener("click", function () { cambiarModo("rep"); });
   $("chat-volver").addEventListener("click", cerrarChat);
 
   function iniciar() {
