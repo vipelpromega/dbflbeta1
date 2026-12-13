@@ -11,8 +11,26 @@
     var listaAbierta = null; // lista de la tarjeta «Enviados recientemente», si está abierta
 
     function mostrarPanel(puede) { $("panel-contenido").hidden = !puede; $("panel-sin-acceso").hidden = puede; }
-    mostrarPanel(A.tienePanel());
-    A.modResumen().then(function (r) { if (r && r.ok) { $("tarjeta-moderacion").hidden = false; $("panel-contenido").hidden = false; $("panel-sin-acceso").hidden = true; } });
+    // Subcategorías (#mensajes / #moderacion), elegidas desde la barra lateral
+    var vistaMod = $("vista-moderacion");
+    function vistaActual() {
+      var h = (location.hash || "").replace("#", "");
+      if (h === "mensajes" || h === "moderacion") return h;
+      return A.tienePanel() ? "mensajes" : "moderacion";
+    }
+    function mostrarVista() {
+      var v = vistaActual(), puede = A.tienePanel();
+      $("panel-contenido").hidden = !(v === "mensajes" && puede);
+      $("panel-sin-acceso").hidden = !(v === "mensajes" && !puede);
+      vistaMod.hidden = v !== "moderacion";
+      document.querySelectorAll(".side-sub a[data-vista]").forEach(function (a) {
+        if (a.getAttribute("data-vista") === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      });
+      var s = document.querySelector("header p"); if (s) s.textContent = t(v === "mensajes" ? "Mensajes y encuestas para todas las cuentas" : "Reportes, conversaciones, cuentas suspendidas y registro de acciones.");
+    }
+    mostrarVista();
+    window.addEventListener("hashchange", mostrarVista);
+    document.addEventListener("panel-subnav", mostrarVista);
 
     // El cuadro empieza con una línea y crece según se escribe
     function ajustar() {

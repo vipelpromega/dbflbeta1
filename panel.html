@@ -21,6 +21,8 @@
   <link rel="stylesheet" href="css/fondos.css">
   <link rel="stylesheet" href="css/tarjeta.css">
   <link rel="stylesheet" href="css/mensajes.css">
+  <link rel="stylesheet" href="css/moderacion.css">
+  <link rel="stylesheet" href="css/comunicacion.css">
 </head>
 <body class="panel-ancho" data-acceso="miembro">
   <nav class="sidebar" aria-label="Navegación principal">
@@ -140,16 +142,33 @@
           </div>
         </section>
 
-        <section class="card" id="tarjeta-moderacion" hidden>
-          <div class="panel-cab"><h2>Moderación</h2></div>
-          <p class="nota">Reportes, conversaciones, cuentas suspendidas y registro de acciones.</p>
-          <a class="btn" href="moderacion.html">Abrir panel de moderación</a>
-        </section>
         <section class="card panel-vivo" id="tarjeta-vivo" aria-labelledby="vivo-titulo" hidden>
           <div class="panel-cab"><h2 id="vivo-titulo">Encuestas en vivo</h2></div>
           <p class="nota">Aquí ves los resultados al instante. Puedes finalizar una encuesta antes de que acabe el tiempo.</p>
           <ul class="vivo-lista" id="vivo-lista"></ul>
         </section>
+      </div>
+      <div class="panel-moderacion" id="vista-moderacion" hidden>
+      <section class="card mod-sin-acceso" id="mod-sin-acceso" hidden>
+        <h2>Sin acceso</h2>
+        <p class="nota">Esta sección es solo para quienes moderan la comunicación.</p>
+      </section>
+      <section class="card mod-card" id="mod-contenido" hidden>
+        <div class="mod-cab">
+          <h2>Moderación</h2>
+        </div>
+        <div class="chat-tabs mod-tabs" role="tablist" aria-label="Secciones de moderación">
+          <button type="button" role="tab" class="chat-tab" id="mtab-rep" data-v="rep" aria-selected="true" aria-controls="mod-vista">Reportes</button>
+          <button type="button" role="tab" class="chat-tab" id="mtab-con" data-v="con" aria-selected="false" aria-controls="mod-vista">Conversaciones</button>
+          <button type="button" role="tab" class="chat-tab" id="mtab-sus" data-v="sus" aria-selected="false" aria-controls="mod-vista">Suspendidos</button>
+          <button type="button" role="tab" class="chat-tab" id="mtab-reg" data-v="reg" aria-selected="false" aria-controls="mod-vista">Registro</button>
+        </div>
+        <p class="f-error" id="mod-error" role="alert"></p>
+        <p class="nota mod-nota" id="mod-nota"></p>
+        <ul class="mod-lista" id="mod-vista" role="tabpanel"></ul>
+        <p class="nota mod-vacio" id="mod-vacio" hidden></p>
+        <button type="button" class="btn secondary mod-mas" id="mod-mas" hidden>Cargar más</button>
+      </section>
       </div>
     </main>
   </div>
@@ -157,6 +176,7 @@
   <script src="js/tarjeta.js"></script>
   <script src="js/encuestas.js"></script>
   <script src="js/panel.js"></script>
+  <script src="js/moderacion.js"></script>
   <script src="js/preferencias.js"></script>
 </body>
 </html>

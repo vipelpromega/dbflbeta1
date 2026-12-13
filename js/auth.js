@@ -669,16 +669,25 @@
   var ICONO_PANEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6L12 3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>';
   // Enlace «Panel de administración» en la barra: solo lo ven quienes tienen permiso
   function actualizarEnlacePanel() {
-    var ya = document.getElementById("enlace-panel"), ok = estado() === "usuario" && tienePanel();
+    var ya = document.getElementById("grupo-panel"), ok = estado() === "usuario" && tienePanel();
     if (!ok) { if (ya) ya.remove(); return; }
     if (ya) return;
     var ref = document.getElementById("grupo-eventos") || document.querySelector('.side-btn[href="eventos.html"]');
     var bottom = document.querySelector(".side-btn.bottom");
     var a = el("a", { class: "side-btn", id: "enlace-panel", href: "panel.html", "aria-label": "Panel de administración", "data-tooltip": "Panel de administración" });
-    a.innerHTML = ICONO_PANEL; a.appendChild(el("span", { class: "label" }, "Panel de administración"));
-    if (/panel\.html$/.test(location.pathname)) a.setAttribute("aria-current", "page");
-    if (ref && ref.parentNode) ref.parentNode.insertBefore(a, ref.nextSibling);
-    else if (bottom) bottom.parentNode.insertBefore(a, bottom);
+    a.innerHTML = ICONO_PANEL; a.appendChild(el("span", { class: "label" }, "Panel"));
+    var enPanel = /panel\.html$/.test(location.pathname);
+    if (enPanel) a.setAttribute("aria-current", "page");
+    var flecha = el("button", { type: "button", class: "side-flecha", id: "flecha-panel", "aria-expanded": "false", "aria-controls": "sub-panel", "aria-label": "Mostrar subcategorías de Panel de administración" });
+    flecha.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    var sub = el("div", { class: "side-sub", id: "sub-panel" });
+    sub.innerHTML = '<ul><li><a href="panel.html#mensajes" data-vista="mensajes"><svg class="side-sub-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/></svg><span>Mensajes</span></a></li>'
+      + '<li><a href="panel.html#moderacion" data-vista="moderacion"><svg class="side-sub-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6L12 3z"/></svg><span>Moderación</span></a></li></ul>';
+    var grupo = el("div", { class: "side-grupo" + (enPanel ? " abierto" : ""), id: "grupo-panel" }, el("div", { class: "side-fila" }, a, flecha), sub);
+    if (enPanel) flecha.setAttribute("aria-expanded", "true");
+    if (ref && ref.parentNode) ref.parentNode.insertBefore(grupo, ref.nextSibling);
+    else if (bottom) bottom.parentNode.insertBefore(grupo, bottom);
+    if (enPanel) document.dispatchEvent(new Event("panel-subnav"));
   }
   // Los mensajes globales salen en cualquier página: si la página (guardada en caché) no incluye su script o su CSS, se cargan aquí
   function cargarMensajes() {

@@ -40,23 +40,26 @@
 
     sync();
 
-    // Subcategorías de «Eventos»: lista desplegable con una flecha que solo se ve con la barra extendida
-    var grupo = document.getElementById("grupo-eventos"), flecha = document.getElementById("flecha-eventos");
-    if (grupo && flecha) {
-      var abierto = false;
-      function pintar() {
-        grupo.classList.toggle("abierto", abierto);
-        flecha.setAttribute("aria-expanded", String(abierto));
-        flecha.setAttribute("aria-label", abierto ? "Ocultar subcategorías de Eventos" : "Mostrar subcategorías de Eventos");
-      }
-      pintar();
-      // Al contraer la barra, la lista desplegable se cierra
-      new MutationObserver(function () {
-        if (!root.classList.contains("sb-open") && abierto) { abierto = false; pintar(); }
-      }).observe(root, { attributes: true, attributeFilter: ["class"] });
-      flecha.addEventListener("click", function () {
-        abierto = !abierto; pintar();
-      });
+    // Subcategorías desplegables («Eventos» y «Panel de administración»): flecha que solo se ve con la barra extendida.
+    // Con delegación, porque el grupo del panel lo añade auth.js más tarde.
+    function nombreGrupo(g) { var l = g.querySelector(".side-fila .label"); return l ? l.textContent : ""; }
+    function pintarGrupo(g) {
+      var f = g.querySelector(".side-flecha"), ab = g.classList.contains("abierto");
+      if (!f) return;
+      f.setAttribute("aria-expanded", String(ab));
+      f.setAttribute("aria-label", (ab ? "Ocultar" : "Mostrar") + " subcategorías de " + nombreGrupo(g));
     }
+    document.querySelectorAll(".side-grupo").forEach(pintarGrupo);
+    // Al contraer la barra, las listas desplegables se cierran
+    new MutationObserver(function () {
+      if (root.classList.contains("sb-open")) return;
+      document.querySelectorAll(".side-grupo.abierto").forEach(function (g) { g.classList.remove("abierto"); pintarGrupo(g); });
+    }).observe(root, { attributes: true, attributeFilter: ["class"] });
+    document.addEventListener("click", function (ev) {
+      var f = ev.target.closest ? ev.target.closest(".side-flecha") : null;
+      if (!f) return;
+      var g = f.closest(".side-grupo"); if (!g) return;
+      g.classList.toggle("abierto"); pintarGrupo(g);
+    });
   });
 })();
