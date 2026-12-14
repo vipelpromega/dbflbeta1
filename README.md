@@ -233,3 +233,7 @@ Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los in
 - En **Principal**, las cuentas (no los invitados) ven la tarjeta «Ayúdanos a mejorar» con **Reportar un error** y **Enviar una sugerencia**. Cada botón abre una tarjeta flotante con título (máx. 80), descripción (máx. 2000) y hasta 3 imágenes (PNG, JPG o WebP; se reducen antes de enviarse). Límite: 5 envíos por hora y 15 por día por cuenta.
 - En **Panel → Buzón** (cuentas con permiso de panel) se leen: pestañas Nuevos / Vistos / Resueltos / Todos, ver las imágenes ampliadas, marcar como visto o resuelto, y borrar (pulsando dos veces).
 - Los envíos viven en la tabla `comentarios`; no se borran solos (bórralos desde el Buzón cuando los resuelvas).
+
+## Advertencias de mantenimiento
+- Las envía el panel de administración privado (**Mantenimiento → Enviar advertencia**, con nivel Crítico o Moderado, título y descripción) y se ven en **todas las páginas**, también para invitados: un icono arriba a la derecha (triángulo rojo = crítico, círculo ámbar = moderado). Al pasar el cursor (o tocarlo en el móvil) sale un cuadro con el título y la descripción.
+- Máximo 6 activas a la vez; se quitan desde el panel privado. Se actualizan solas cada minuto. Tabla `advertencias`; requiere volver a ejecutar `supabase/schema.sql`.

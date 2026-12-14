@@ -937,6 +937,7 @@
     bloquear: bloquear,
     misBloqueados: misBloqueados,
     reportarUsuario: reportarUsuario,
+    advertenciasActivas: function () { return rpc("advertencias_activas", {}).then(function (r) { return r && r.ok ? r : { ok: false }; }, function () { return { ok: false }; }); },
     enviarComentario: enviarComentario,
     listarComentarios: function (estado, antes) { return conSesion("listar_comentarios", { p_estado: estado || null, p_antes: antes || null }); },
     comentarioImagenes: function (id) { return conSesion("comentario_imagenes", { p_id: id }); },

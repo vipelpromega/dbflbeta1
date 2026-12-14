@@ -5055,6 +5055,71 @@ revoke all on function public.enviar_comentario(text, text, text, text, jsonb), 
 grant execute on function public.enviar_comentario(text, text, text, text, jsonb), public.listar_comentarios(text, text, timestamptz),
   public.comentario_imagenes(text, uuid), public.marcar_comentario(text, uuid, text), public.borrar_comentario(text, uuid) to anon, authenticated;
 
+-- ---------- Mantenimiento: advertencias que se muestran como iconos arriba a la derecha de toda la web ----------
+-- Las envía el panel de administración privado (Mantenimiento → Enviar advertencia) y las ve todo el mundo (también invitados).
+create table if not exists public.advertencias (
+  id      uuid primary key default gen_random_uuid(),
+  nivel   text not null check (nivel in ('critico', 'moderado')),
+  titulo  text not null check (char_length(titulo) between 1 and 80),
+  texto   text not null check (char_length(texto) between 1 and 500),
+  creado  timestamptz not null default now()
+);
+alter table public.advertencias enable row level security;
+revoke all on table public.advertencias from public, anon, authenticated;
+
+-- Pública: solo título, descripción y nivel (los críticos primero; máximo 6)
+create or replace function public.advertencias_activas()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('ok', true, 'items', coalesce((
+    select jsonb_agg(jsonb_build_object('id', x.id, 'nivel', x.nivel, 'titulo', x.titulo, 'texto', x.texto, 'creado', x.creado)
+                     order by (x.nivel = 'critico') desc, x.creado desc)
+      from (select * from public.advertencias order by (nivel = 'critico') desc, creado desc limit 6) x), '[]'::jsonb))
+$$;
+
+create or replace function public.admin_enviar_advertencia(p_nivel text, p_titulo text, p_texto text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_admin uuid := privado.admin_id(); ti text; tx text;
+begin
+  if v_admin is null then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  if p_nivel is null or p_nivel not in ('critico', 'moderado') then return jsonb_build_object('ok', false, 'error', 'nivel'); end if;
+  ti := btrim(regexp_replace(coalesce(p_titulo, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  tx := btrim(regexp_replace(replace(coalesce(p_texto, ''), E'\r', ''), '[\x00-\x08\x0B-\x1F\x7F]', '', 'g'));
+  if ti = '' then return jsonb_build_object('ok', false, 'error', 'titulo_vacio'); end if;
+  if char_length(ti) > 80 then return jsonb_build_object('ok', false, 'error', 'titulo_largo'); end if;
+  if tx = '' then return jsonb_build_object('ok', false, 'error', 'texto_vacio'); end if;
+  if char_length(tx) > 500 then return jsonb_build_object('ok', false, 'error', 'texto_largo'); end if;
+  if (select count(*) from public.advertencias) >= 6 then return jsonb_build_object('ok', false, 'error', 'maximo'); end if;
+  insert into public.advertencias (nivel, titulo, texto) values (p_nivel, ti, tx);
+  perform privado.auditar(v_admin, 'enviar_advertencia', jsonb_build_object('nivel', p_nivel, 'titulo', ti));
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_listar_advertencias()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if privado.admin_id() is null then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  return jsonb_build_object('ok', true, 'items', coalesce((
+    select jsonb_agg(jsonb_build_object('id', a.id, 'nivel', a.nivel, 'titulo', a.titulo, 'texto', a.texto, 'creado', a.creado) order by a.creado desc)
+      from public.advertencias a), '[]'::jsonb));
+end $$;
+
+create or replace function public.admin_quitar_advertencia(p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_admin uuid := privado.admin_id(); r public.advertencias;
+begin
+  if v_admin is null then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  delete from public.advertencias where id = p_id returning * into r;
+  if r.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  perform privado.auditar(v_admin, 'quitar_advertencia', jsonb_build_object('nivel', r.nivel, 'titulo', r.titulo));
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.advertencias_activas(), public.admin_enviar_advertencia(text, text, text),
+  public.admin_listar_advertencias(), public.admin_quitar_advertencia(uuid) from public, anon, authenticated;
+grant execute on function public.advertencias_activas() to anon, authenticated;
+grant execute on function public.admin_enviar_advertencia(text, text, text), public.admin_listar_advertencias(),
+  public.admin_quitar_advertencia(uuid) to authenticated;
+
 revoke all on function privado.chat_visible(bigint, uuid) from public, anon, authenticated;
 revoke all on function privado.puede_escribir(uuid, uuid), privado.chat_no_leidos(uuid), privado.chat_estado(uuid, uuid),
   privado.chat_rx(bigint, uuid), privado.chat_msg_json(bigint, uuid) from public, anon, authenticated;

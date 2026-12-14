@@ -430,6 +430,8 @@
 
   Object.assign(EN, {"Anterior": "Previous", "Siguiente": "Next", "Cerrar": "Close"});
 
+  Object.assign(EN, {"Advertencias": "Warnings", "Crítico": "Critical", "Moderado": "Moderate", "Advertencia crítica": "Critical warning", "Advertencia moderada": "Moderate warning"});
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);
