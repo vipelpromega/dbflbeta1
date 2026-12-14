@@ -1,13 +1,16 @@
 .advertencias { position: fixed; top: 14px; right: 20px; z-index: 900; display: flex; gap: 8px; }
 .advertencias[hidden] { display: none; }
-.adv-ico { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid currentColor; background: var(--panel, #fff); cursor: help; animation: adv-entra .3s ease-out both; }
-.adv-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.adv-ico { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid currentColor; background: var(--panel, #fff); cursor: help; animation: adv-entra .3s ease-out both; }
+.adv-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .adv-ico.critico { color: #d13438; }
 .adv-ico.moderado { color: #c27c00; }
 .adv-ico:focus-visible { outline: 2px solid var(--accent, #0067c0); outline-offset: 2px; }
 .adv-ico.critico { animation: adv-entra .3s ease-out both, adv-pulso 2.4s ease-in-out .3s infinite; }
-.adv-tip { position: fixed; z-index: 2100; width: min(280px, calc(100vw - 16px)); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; border-radius: 8px; border: 1px solid var(--border, #ccc); border-left-width: 4px; background: var(--flyout, var(--panel, #fff)); color: var(--text, #1a1a1a); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); font-size: 13px; pointer-events: none; overflow-wrap: anywhere; }
-.adv-tip[hidden] { display: none; }
+.adv-tip { position: fixed; z-index: 2100; width: min(280px, calc(100vw - 16px)); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; border-radius: 8px; border: 1px solid var(--border, #ccc); border-left-width: 4px; background: var(--flyout, var(--panel, #fff)); color: var(--text, #1a1a1a); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); font-size: 13px; pointer-events: none; overflow-wrap: anywhere;
+  opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.97); transform-origin: top right;
+  transition: opacity .2s ease, transform .22s cubic-bezier(.16, 1, .3, 1), visibility 0s linear .2s; }
+.adv-tip.ver { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .adv-tip { transition: none; transform: none; } }
 .adv-tip.critico { border-left-color: #d13438; }
 .adv-tip.moderado { border-left-color: #c27c00; }
 .adv-tip em { font-style: normal; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #666); }

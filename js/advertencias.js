@@ -14,20 +14,22 @@
     var s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
     s.innerHTML = ICONOS[nivel]; return s;   // texto fijo del código, nunca datos del servidor
   }
-  function ocultarTip() { if (tip) tip.hidden = true; abierta = null; }
+  function ocultarTip() { if (tip) tip.classList.remove("ver"); abierta = null; }
   function mostrarTip(btn, it) {
-    if (!tip) { tip = document.createElement("div"); tip.className = "adv-tip"; tip.setAttribute("role", "tooltip"); tip.id = "adv-tip"; tip.hidden = true; document.body.appendChild(tip); }
+    if (!tip) { tip = document.createElement("div"); tip.className = "adv-tip"; tip.setAttribute("role", "tooltip"); tip.id = "adv-tip"; document.body.appendChild(tip); }
     tip.textContent = "";
-    tip.className = "adv-tip " + it.nivel;
+    tip.className = "adv-tip " + it.nivel;   // (quita «ver»; se vuelve a poner abajo)
     var h = document.createElement("strong"); h.textContent = it.titulo;
     var p = document.createElement("span"); p.textContent = it.texto;
     var n = document.createElement("em"); n.textContent = t(it.nivel === "critico" ? "Crítico" : "Moderado");
     tip.append(n, h, p);
-    tip.hidden = false; abierta = btn;
+    abierta = btn;
     var r = btn.getBoundingClientRect(), w = tip.offsetWidth;
     tip.style.top = Math.round(r.bottom + 8) + "px";
     tip.style.left = Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))) + "px";
     btn.setAttribute("aria-describedby", "adv-tip");
+    void tip.offsetWidth;   // para que la entrada se anime también al pasar de un icono a otro
+    tip.classList.add("ver");
   }
   function pintar(items) {
     var h = JSON.stringify(items);
