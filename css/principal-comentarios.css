@@ -1,1 +1,3 @@
 .comentarios-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.principal-lado { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (min-width: 900px) { .principal-lado { position: sticky; top: 16px; } .principal-lado .usuarios-card { position: static; } }
