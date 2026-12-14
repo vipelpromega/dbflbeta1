@@ -228,3 +228,8 @@ Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los in
 - Las **notificaciones se borran a los 30 días**: avisos de dispositivos nuevos, avisos de nuevos seguidores y avisos de anuncios (las solicitudes de amistad pendientes no caducan).
 - No hace falta programar nada: la primera acción de chat o de notificaciones pasadas 6 horas desde la última limpieza la ejecuta (`privado.limpiar_si_toca`, tabla `mantenimiento`). Para cambiar los plazos, edita `privado.limpiar_viejos` en `supabase/schema.sql` (y los textos de aviso: «Comunicación» y el panel de notificaciones).
 - Las personas ven un aviso pequeño: en la lista de conversaciones y al pie de la campana.
+
+## Reportar errores y sugerencias (Principal) y Buzón (Panel)
+- En **Principal**, las cuentas (no los invitados) ven la tarjeta «Ayúdanos a mejorar» con **Reportar un error** y **Enviar una sugerencia**. Cada botón abre una tarjeta flotante con título (máx. 80), descripción (máx. 2000) y hasta 3 imágenes (PNG, JPG o WebP; se reducen antes de enviarse). Límite: 5 envíos por hora y 15 por día por cuenta.
+- En **Panel → Buzón** (cuentas con permiso de panel) se leen: pestañas Nuevos / Vistos / Resueltos / Todos, ver las imágenes ampliadas, marcar como visto o resuelto, y borrar (pulsando dos veces).
+- Los envíos viven en la tabla `comentarios`; no se borran solos (bórralos desde el Buzón cuando los resuelvas).

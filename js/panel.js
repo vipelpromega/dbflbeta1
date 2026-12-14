@@ -15,18 +15,20 @@
     var vistaMod = $("vista-moderacion");
     function vistaActual() {
       var h = (location.hash || "").replace("#", "");
-      if (h === "mensajes" || h === "moderacion") return h;
+      if (h === "mensajes" || h === "moderacion" || h === "buzon") return h;
       return A.tienePanel() ? "mensajes" : "moderacion";
     }
     function mostrarVista() {
       var v = vistaActual(), puede = A.tienePanel();
       $("panel-contenido").hidden = !(v === "mensajes" && puede);
-      $("panel-sin-acceso").hidden = !(v === "mensajes" && !puede);
+      $("panel-sin-acceso").hidden = !((v === "mensajes" || v === "buzon") && !puede);
       vistaMod.hidden = v !== "moderacion";
+      $("vista-buzon").hidden = v !== "buzon";
+      if (v === "buzon") document.dispatchEvent(new Event("buzon-abierto"));
       document.querySelectorAll(".side-sub a[data-vista]").forEach(function (a) {
         if (a.getAttribute("data-vista") === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
       });
-      var s = document.querySelector("header p"); if (s) s.textContent = t(v === "mensajes" ? "Mensajes y encuestas para todas las cuentas" : "Reportes, conversaciones, cuentas suspendidas y registro de acciones.");
+      var s = document.querySelector("header p"); if (s) s.textContent = t(v === "mensajes" ? "Mensajes y encuestas para todas las cuentas" : v === "buzon" ? "Errores y sugerencias de las cuentas" : "Reportes, conversaciones, cuentas suspendidas y registro de acciones.");
     }
     mostrarVista();
     window.addEventListener("hashchange", mostrarVista);

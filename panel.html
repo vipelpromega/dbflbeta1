@@ -148,6 +148,22 @@
           <ul class="vivo-lista" id="vivo-lista"></ul>
         </section>
       </div>
+      <div class="panel-moderacion" id="vista-buzon" hidden>
+        <section class="card mod-card" aria-labelledby="buzon-t">
+          <div class="mod-cab"><h2 id="buzon-t">Buzón</h2></div>
+          <div class="chat-tabs mod-tabs" role="tablist" aria-label="Estado">
+            <button type="button" role="tab" class="chat-tab" data-e="nuevo" aria-selected="true">Nuevos</button>
+            <button type="button" role="tab" class="chat-tab" data-e="visto" aria-selected="false">Vistos</button>
+            <button type="button" role="tab" class="chat-tab" data-e="resuelto" aria-selected="false">Resueltos</button>
+            <button type="button" role="tab" class="chat-tab" data-e="" aria-selected="false">Todos</button>
+          </div>
+          <p class="f-error" id="buzon-error" role="alert"></p>
+          <p class="nota">Errores reportados y sugerencias que envían las cuentas desde Principal.</p>
+          <ul class="mod-lista" id="buzon-lista"></ul>
+          <p class="nota" id="buzon-vacio" hidden>No hay nada aquí.</p>
+          <button type="button" class="btn secondary mod-mas" id="buzon-mas" hidden>Cargar más</button>
+        </section>
+      </div>
       <div class="panel-moderacion" id="vista-moderacion" hidden>
       <section class="card mod-sin-acceso" id="mod-sin-acceso" hidden>
         <h2>Sin acceso</h2>
@@ -177,6 +193,7 @@
   <script src="js/encuestas.js"></script>
   <script src="js/panel.js"></script>
   <script src="js/moderacion.js"></script>
+  <script src="js/buzon.js"></script>
   <script src="js/preferencias.js"></script>
 </body>
 </html>

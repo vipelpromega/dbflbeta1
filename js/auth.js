@@ -540,6 +540,7 @@
     larga: "El mensaje es demasiado largo (máx. 600 caracteres).",
     ya_reportado: "Ya reportaste a este usuario; un administrador lo revisará.",
     demasiadas: "Has enviado demasiadas solicitudes. Inténtalo más tarde.",
+    tipo: "El tipo de envío no es válido.",
     ya_pendiente: "Ya tienes una solicitud pendiente.",
     usuario: "Escribe un nombre de usuario válido.",
     limite: "Llegaste al límite de usuarios bloqueados.",
@@ -609,6 +610,7 @@
   }
   function bloquear(id, valor) { return conSesion("bloquear", { p_id: id, p_valor: !!valor }); }
   function misBloqueados() { return conSesion("mis_bloqueados", {}); }
+  function enviarComentario(tipo, titulo, texto, imagenes) { return conSesion("enviar_comentario", { p_tipo: tipo, p_titulo: titulo, p_texto: texto, p_imagenes: imagenes || [] }); }
   function reportarUsuario(id, motivo, imagenes) { return conSesion("reportar_usuario", { p_id: id, p_motivo: motivo, p_imagenes: imagenes || [] }); }
   // Panel de administración (rango «Administrador» y @yauyo) y mensajes globales
   function tienePanel() { var u = usuarioActual(); return !!(u && u.panel); }
@@ -682,7 +684,8 @@
     flecha.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
     var sub = el("div", { class: "side-sub", id: "sub-panel" });
     sub.innerHTML = '<ul><li><a href="panel.html#mensajes" data-vista="mensajes"><svg class="side-sub-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/></svg><span>Mensajes</span></a></li>'
-      + '<li><a href="panel.html#moderacion" data-vista="moderacion"><svg class="side-sub-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6L12 3z"/></svg><span>Moderación</span></a></li></ul>';
+      + '<li><a href="panel.html#moderacion" data-vista="moderacion"><svg class="side-sub-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6L12 3z"/></svg><span>Moderación</span></a></li>'
+      + '<li><a href="panel.html#buzon" data-vista="buzon"><svg class="side-sub-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Buzón</span></a></li></ul>';
     var grupo = el("div", { class: "side-grupo" + (enPanel ? " abierto" : ""), id: "grupo-panel" }, el("div", { class: "side-fila" }, a, flecha), sub);
     if (enPanel) flecha.setAttribute("aria-expanded", "true");
     if (ref && ref.parentNode) ref.parentNode.insertBefore(grupo, ref.nextSibling);
@@ -934,6 +937,11 @@
     bloquear: bloquear,
     misBloqueados: misBloqueados,
     reportarUsuario: reportarUsuario,
+    enviarComentario: enviarComentario,
+    listarComentarios: function (estado, antes) { return conSesion("listar_comentarios", { p_estado: estado || null, p_antes: antes || null }); },
+    comentarioImagenes: function (id) { return conSesion("comentario_imagenes", { p_id: id }); },
+    marcarComentario: function (id, estado) { return conSesion("marcar_comentario", { p_id: id, p_estado: estado }); },
+    borrarComentario: function (id) { return conSesion("borrar_comentario", { p_id: id }); },
     solicitarEliminacion: solicitarEliminacion,
     miSolicitudEliminacion: miSolicitudEliminacion,
     cancelarEliminacion: cancelarEliminacion,

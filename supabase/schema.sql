@@ -4956,6 +4956,105 @@ revoke all on function public.mod_resumen(text), public.mod_suspendidos(text), p
 grant execute on function public.mod_resumen(text), public.mod_suspendidos(text), public.mod_registro_acciones(text, bigint),
   public.reaccionar_anuncio(text, uuid, text), public.descartar_aviso_anuncio(text, uuid) to anon, authenticated;
 
+-- ---------- Buzón: errores reportados y sugerencias (se envían desde «Principal» y se leen en Panel → Buzón) ----------
+create table if not exists public.comentarios (
+  id      uuid primary key default gen_random_uuid(),
+  usuario uuid not null references public.usuarios (id) on delete cascade,
+  tipo    text not null check (tipo in ('error', 'sugerencia')),
+  titulo  text not null check (char_length(titulo) between 1 and 80),
+  texto   text not null check (char_length(texto) between 1 and 2000),
+  imagenes jsonb not null default '[]'::jsonb,
+  estado  text not null default 'nuevo' check (estado in ('nuevo', 'visto', 'resuelto')),
+  creado  timestamptz not null default now()
+);
+create index if not exists comentarios_estado_idx on public.comentarios (estado, creado desc);
+create index if not exists comentarios_usuario_idx on public.comentarios (usuario, creado desc);
+alter table public.comentarios enable row level security;
+revoke all on table public.comentarios from public, anon, authenticated;
+
+create or replace function public.enviar_comentario(p_token text, p_tipo text, p_titulo text, p_texto text, p_imagenes jsonb default '[]'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; ti text; tx text;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_tipo is null or p_tipo not in ('error', 'sugerencia') then return jsonb_build_object('ok', false, 'error', 'tipo'); end if;
+  ti := btrim(regexp_replace(coalesce(p_titulo, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  tx := btrim(regexp_replace(replace(coalesce(p_texto, ''), E'\r', ''), '[\x00-\x08\x0B-\x1F\x7F]', '', 'g'));
+  if ti = '' then return jsonb_build_object('ok', false, 'error', 'titulo_vacio'); end if;
+  if char_length(ti) > 80 then return jsonb_build_object('ok', false, 'error', 'titulo_largo'); end if;
+  if tx = '' then return jsonb_build_object('ok', false, 'error', 'texto_vacio'); end if;
+  if char_length(tx) > 2000 then return jsonb_build_object('ok', false, 'error', 'texto_largo'); end if;
+  if not privado.imagenes_validas(coalesce(p_imagenes, '[]'::jsonb), 3) then return jsonb_build_object('ok', false, 'error', 'imagenes'); end if;
+  if (select count(*) from public.comentarios where usuario = v.id and creado > now() - interval '1 hour') >= 5
+     or (select count(*) from public.comentarios where usuario = v.id and creado > now() - interval '1 day') >= 15 then
+    return jsonb_build_object('ok', false, 'error', 'demasiadas');
+  end if;
+  insert into public.comentarios (usuario, tipo, titulo, texto, imagenes) values (v.id, p_tipo, ti, tx, coalesce(p_imagenes, '[]'::jsonb));
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Lista del buzón (sin las imágenes, que se piden aparte): 30 por página, de más nuevo a más viejo. p_estado null = todos.
+create or replace function public.listar_comentarios(p_token text, p_estado text default null, p_antes timestamptz default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_panel(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  return jsonb_build_object('ok', true,
+    'nuevos', (select count(*) from public.comentarios where estado = 'nuevo'),
+    'items', coalesce((
+      select jsonb_agg(x.j order by x.creado desc) from (
+        select c.creado, jsonb_build_object('id', c.id, 'tipo', c.tipo, 'titulo', c.titulo, 'texto', c.texto, 'estado', c.estado, 'creado', c.creado,
+               'imagenes', jsonb_array_length(c.imagenes), 'usuario', u.usuario, 'nombre', u.nombre) j
+          from public.comentarios c join public.usuarios u on u.id = c.usuario
+         where (p_estado is null or c.estado = p_estado) and (p_antes is null or c.creado < p_antes)
+         order by c.creado desc limit 30) x), '[]'::jsonb));
+end $$;
+
+create or replace function public.comentario_imagenes(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; im jsonb;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_panel(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  select imagenes into im from public.comentarios where id = p_id;
+  if im is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true, 'imagenes', im);
+end $$;
+
+create or replace function public.marcar_comentario(p_token text, p_id uuid, p_estado text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_panel(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  if p_estado is null or p_estado not in ('nuevo', 'visto', 'resuelto') then return jsonb_build_object('ok', false, 'error', 'estado'); end if;
+  update public.comentarios set estado = p_estado where id = p_id;
+  if not found then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.borrar_comentario(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_panel(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  delete from public.comentarios where id = p_id;
+  if not found then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.enviar_comentario(text, text, text, text, jsonb), public.listar_comentarios(text, text, timestamptz),
+  public.comentario_imagenes(text, uuid), public.marcar_comentario(text, uuid, text), public.borrar_comentario(text, uuid) from public, anon, authenticated;
+grant execute on function public.enviar_comentario(text, text, text, text, jsonb), public.listar_comentarios(text, text, timestamptz),
+  public.comentario_imagenes(text, uuid), public.marcar_comentario(text, uuid, text), public.borrar_comentario(text, uuid) to anon, authenticated;
+
 revoke all on function privado.chat_visible(bigint, uuid) from public, anon, authenticated;
 revoke all on function privado.puede_escribir(uuid, uuid), privado.chat_no_leidos(uuid), privado.chat_estado(uuid, uuid),
   privado.chat_rx(bigint, uuid), privado.chat_msg_json(bigint, uuid) from public, anon, authenticated;
