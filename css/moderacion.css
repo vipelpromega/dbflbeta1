@@ -24,3 +24,18 @@
 .buzon-grande { display: block; max-width: min(80vw, 640px); max-height: 70vh; border-radius: 8px; }
 .mod-item .tarjeta-minis:empty { display: none; }
 button.tarjeta-mini { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.visor { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .88); animation: visor-entra .18s ease-out both; }
+.visor.saliendo { animation: visor-sale .18s ease-in both; }
+.visor-img { max-width: 94vw; max-height: 92vh; object-fit: contain; border-radius: 4px; box-shadow: 0 8px 40px rgba(0, 0, 0, .5); }
+.visor-btn { position: absolute; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, .14); cursor: pointer; transition: background-color .15s; }
+.visor-btn:hover { background: rgba(255, 255, 255, .28); }
+.visor-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.visor-btn[hidden] { display: none; }
+.visor-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.visor-x { top: 16px; right: 16px; }
+.visor-ant { left: 16px; top: 50%; transform: translateY(-50%); }
+.visor-sig { right: 16px; top: 50%; transform: translateY(-50%); }
+.visor-cont { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; color: #fff; background: rgba(0, 0, 0, .5); font-size: 13px; }
+@keyframes visor-entra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes visor-sale { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .visor, .visor.saliendo { animation: none; } }

@@ -13,28 +13,53 @@
     var tabs = Array.prototype.slice.call(document.querySelectorAll("#vista-buzon .chat-tab"));
     var estado = "nuevo", ultimo = null, cargado = false;
 
-    function ver(src) {
-      var im = el("img", "buzon-grande"); im.src = src; im.alt = t("Imagen adjunta");
-      window.Tarjeta.abrir(t("Imagen adjunta"), im);
+    // Visor a pantalla casi completa con flechas (como el de Google Drive): ← → cambian de imagen, Esc cierra
+    function visor(imgs, inicio) {
+      var idx = inicio || 0, abridor = document.activeElement;
+      var fondo = el("div", "visor"); fondo.setAttribute("role", "dialog"); fondo.setAttribute("aria-modal", "true"); fondo.setAttribute("aria-label", t("Imagen adjunta"));
+      var im = el("img", "visor-img"); im.alt = "";
+      var cont = el("div", "visor-cont");
+      function bt(cls, label, d) { var x = el("button", "visor-btn " + cls); x.type = "button"; x.setAttribute("aria-label", t(label)); x.setAttribute("data-tooltip", t(label)); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; return x; }
+      var cerrarB = bt("visor-x", "Cerrar", "M6 6l12 12M18 6L6 18");
+      var ant = bt("visor-ant", "Anterior", "M15 5l-7 7 7 7"), sig = bt("visor-sig", "Siguiente", "M9 5l7 7-7 7");
+      function pintarV() {
+        im.src = imgs[idx]; im.alt = t("Imagen adjunta") + " " + (idx + 1);
+        cont.textContent = (idx + 1) + " / " + imgs.length;
+        ant.hidden = sig.hidden = cont.hidden = imgs.length < 2;
+      }
+      function ir(d) { if (imgs.length < 2) return; idx = (idx + d + imgs.length) % imgs.length; pintarV(); }
+      function cerrar() {
+        document.removeEventListener("keydown", tecla, true);
+        fondo.classList.add("saliendo");
+        setTimeout(function () { fondo.remove(); }, 180);
+        if (abridor && abridor.focus && document.body.contains(abridor)) abridor.focus();
+      }
+      function tecla(e) {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrar(); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); ir(-1); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); ir(1); }
+        else if (e.key === "Tab") { e.preventDefault(); cerrarB.focus(); }
+      }
+      cerrarB.addEventListener("click", cerrar); ant.addEventListener("click", function () { ir(-1); }); sig.addEventListener("click", function () { ir(1); });
+      fondo.addEventListener("click", function (e) { if (e.target === fondo) cerrar(); });
+      fondo.append(im, ant, sig, cerrarB, cont);
+      document.body.appendChild(fondo); document.addEventListener("keydown", tecla, true);
+      pintarV(); cerrarB.focus();
     }
     function pintar(c) {
       var li = el("li", "mod-item" + (c.estado === "nuevo" ? " pend" : ""));
       li.appendChild(el("div", "mod-cabecera", (c.tipo === "error" ? "🐞 " : "💡 ") + c.titulo));
       li.appendChild(el("div", "mod-sub", t(c.tipo === "error" ? "Error" : "Sugerencia") + " · @" + c.usuario + " · " + fecha(c.creado) + " · " + t(c.estado === "nuevo" ? "Nuevo" : c.estado === "visto" ? "Visto" : "Resuelto")));
       li.appendChild(el("div", "mod-texto", c.texto));
-      var minis = el("div", "tarjeta-minis"); li.appendChild(minis);
       var acc = el("div", "mod-acc"); li.appendChild(acc);
       function boton(txt, cls, fn) { var b = el("button", "btn " + cls, t(txt)); b.type = "button"; b.addEventListener("click", function () { b.disabled = true; fn(b); }); acc.appendChild(b); return b; }
       if (c.imagenes > 0) {
         boton("Ver imágenes", "secondary", function (b) {
           A.comentarioImagenes(c.id).then(function (r) {
             if (!r || !r.ok) { err.textContent = A.textoError((r && r.error) || "error"); b.disabled = false; return; }
-            minis.textContent = "";
-            (r.imagenes || []).filter(function (d) { return RE_IMG.test(d); }).forEach(function (d, i) {
-              var m = el("button", "tarjeta-mini"); m.type = "button"; m.setAttribute("aria-label", t("Imagen adjunta") + " " + (i + 1));
-              var im = el("img"); im.src = d; im.alt = ""; m.appendChild(im); m.addEventListener("click", function () { ver(d); }); minis.appendChild(m);
-            });
-            b.remove();
+            var imgs = (r.imagenes || []).filter(function (d) { return RE_IMG.test(d); });
+            b.disabled = false;
+            if (imgs.length) visor(imgs, 0);
           });
         }).textContent = t("Ver imágenes") + " (" + c.imagenes + ")";
       }
