@@ -432,6 +432,8 @@
 
   Object.assign(EN, {"Advertencias": "Warnings", "Crítico": "Critical", "Moderado": "Moderate", "Advertencia crítica": "Critical warning", "Advertencia moderada": "Moderate warning"});
 
+  Object.assign(EN, {"Actualizaciones": "Updates", "Todavía no hay actualizaciones.": "There are no updates yet.", "No se pudieron cargar las actualizaciones.": "Couldn't load the updates."});
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

@@ -237,3 +237,6 @@ Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los in
 ## Advertencias de mantenimiento
 - Las envía el panel de administración privado (**Mantenimiento → Enviar advertencia**, con nivel Crítico o Moderado, título y descripción) y se ven en **todas las páginas**, también para invitados: un icono arriba a la derecha (triángulo rojo = crítico, círculo ámbar = moderado). Al pasar el cursor (o tocarlo en el móvil) sale un cuadro con el título y la descripción.
 - Máximo 6 activas a la vez; se quitan desde el panel privado. Se actualizan solas cada minuto. Tabla `advertencias`; requiere volver a ejecutar `supabase/schema.sql`.
+
+## Actualizaciones (novedades)
+En **Principal**, el botón de solo icono (destellos) **Actualizaciones**, arriba a la derecha de la tarjeta de bienvenida, abre una tarjeta flotante con las novedades (título, fecha y descripción, la más reciente primero). Las ven todos, también invitados. Se publican y se borran desde el panel privado (**Mantenimiento → Publicar actualización**). Tabla `actualizaciones`; requiere volver a ejecutar `supabase/schema.sql`.
