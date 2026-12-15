@@ -5125,22 +5125,25 @@ create table if not exists public.actualizaciones (
   id     uuid primary key default gen_random_uuid(),
   titulo text not null check (char_length(titulo) between 1 and 80),
   texto  text not null check (char_length(texto) between 1 and 2000),
-  fecha  date not null,
+  fecha  date not null default current_date,   -- ya no se elige: la fecha y hora reales son «creado»
   creado timestamptz not null default now()
 );
+alter table public.actualizaciones alter column fecha set default current_date;
 create index if not exists actualizaciones_fecha_idx on public.actualizaciones (fecha desc, creado desc);
+create index if not exists actualizaciones_creado_idx on public.actualizaciones (creado desc);
 alter table public.actualizaciones enable row level security;
 revoke all on table public.actualizaciones from public, anon, authenticated;
 
--- Pública (también invitados): las 50 más recientes por fecha
+-- Pública (también invitados): las 50 más recientes (fecha y hora de creación)
 create or replace function public.actualizaciones_lista()
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('ok', true, 'items', coalesce((
-    select jsonb_agg(jsonb_build_object('id', x.id, 'titulo', x.titulo, 'texto', x.texto, 'fecha', x.fecha) order by x.fecha desc, x.creado desc)
-      from (select * from public.actualizaciones order by fecha desc, creado desc limit 50) x), '[]'::jsonb))
+    select jsonb_agg(jsonb_build_object('id', x.id, 'titulo', x.titulo, 'texto', x.texto, 'fecha', x.fecha, 'creado', x.creado) order by x.creado desc)
+      from (select * from public.actualizaciones order by creado desc limit 50) x), '[]'::jsonb))
 $$;
 
-create or replace function public.admin_crear_actualizacion(p_titulo text, p_texto text, p_fecha date)
+drop function if exists public.admin_crear_actualizacion(text, text, date);
+create or replace function public.admin_crear_actualizacion(p_titulo text, p_texto text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_admin uuid := privado.admin_id(); ti text; tx text;
 begin
@@ -5151,10 +5154,9 @@ begin
   if char_length(ti) > 80 then return jsonb_build_object('ok', false, 'error', 'titulo_largo'); end if;
   if tx = '' then return jsonb_build_object('ok', false, 'error', 'texto_vacio'); end if;
   if char_length(tx) > 2000 then return jsonb_build_object('ok', false, 'error', 'texto_largo'); end if;
-  if p_fecha is null or p_fecha < date '2020-01-01' or p_fecha > current_date + 366 then return jsonb_build_object('ok', false, 'error', 'fecha'); end if;
   if (select count(*) from public.actualizaciones) >= 200 then return jsonb_build_object('ok', false, 'error', 'maximo'); end if;
-  insert into public.actualizaciones (titulo, texto, fecha) values (ti, tx, p_fecha);
-  perform privado.auditar(v_admin, 'crear_actualizacion', jsonb_build_object('titulo', ti, 'fecha', p_fecha));
+  insert into public.actualizaciones (titulo, texto) values (ti, tx);
+  perform privado.auditar(v_admin, 'crear_actualizacion', jsonb_build_object('titulo', ti));
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -5165,14 +5167,14 @@ begin
   if v_admin is null then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
   delete from public.actualizaciones where id = p_id returning * into r;
   if r.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
-  perform privado.auditar(v_admin, 'borrar_actualizacion', jsonb_build_object('titulo', r.titulo, 'fecha', r.fecha));
+  perform privado.auditar(v_admin, 'borrar_actualizacion', jsonb_build_object('titulo', r.titulo));
   return jsonb_build_object('ok', true);
 end $$;
 
-revoke all on function public.actualizaciones_lista(), public.admin_crear_actualizacion(text, text, date),
+revoke all on function public.actualizaciones_lista(), public.admin_crear_actualizacion(text, text),
   public.admin_borrar_actualizacion(uuid) from public, anon, authenticated;
 grant execute on function public.actualizaciones_lista() to anon, authenticated;
-grant execute on function public.admin_crear_actualizacion(text, text, date), public.admin_borrar_actualizacion(uuid) to authenticated;
+grant execute on function public.admin_crear_actualizacion(text, text), public.admin_borrar_actualizacion(uuid) to authenticated;
 
 revoke all on function privado.chat_visible(bigint, uuid) from public, anon, authenticated;
 revoke all on function privado.puede_escribir(uuid, uuid), privado.chat_no_leidos(uuid), privado.chat_estado(uuid, uuid),
