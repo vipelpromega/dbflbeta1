@@ -1,0 +1,9 @@
+.version-pagina { position: fixed; right: 10px; bottom: 6px; z-index: 5; font-size: 11px; line-height: 1; color: var(--muted); opacity: .75; pointer-events: none; user-select: none; }
+.beta-cab { display: flex; gap: 14px; align-items: flex-start; }
+.beta-ico { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: rgba(202, 80, 16, .14); color: #ca5010; }
+.beta-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.beta-texto { min-width: 0; }
+.beta-p { margin: 0 0 8px; font-size: 14px; }
+.beta-p:first-child { font-weight: 600; font-size: 15px; }
+.beta-casilla { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.beta-casilla input { width: 18px; height: 18px; accent-color: var(--accent); }

@@ -243,3 +243,7 @@ En **Principal**, el botón de solo icono (destellos) **Novedades**, arriba a la
 
 ## Sugerencias públicas y votos
 Al **enviar una sugerencia** hay una casilla **Privado** (desmarcada por defecto). Marcada, solo la ven los administradores en Panel → Buzón. Sin marcar, aparece en la lista pública que se abre con el icono «Ver sugerencias» de Principal, **con la foto de perfil y el nombre** de quien la envió, su fecha (dd/mm/aaaa) y votos tipo reacción: **👍 (verde) y 👎 (rojo)**. Cada cuenta tiene un voto por sugerencia (tocar el mismo lo quita, tocar el otro lo cambia; no se vota la propia). Orden: mejor puntuación (👍 − 👎) primero. Panel → Buzón indica si cada sugerencia es pública o privada y sus 👍/👎. Los reportes de errores nunca son públicos. Tablas `comentarios.publica` y `comentario_votos(valor)`; RPC `sugerencias_publicas`, `votar_sugerencia(token, id, 1|-1)`. Al introducir los 👍/👎 se vuelven privadas las sugerencias que ya eran públicas (se habían enviado como «anónimas», sin nombre).
+
+## Versión y aviso de beta
+- Abajo a la derecha de todas las páginas hay un texto gris pequeño con la **versión** (`VERSION = "beta"` al inicio de `js/beta.js`; cámbialo cuando salga la versión estable).
+- Al entrar, una tarjeta flotante con icono de advertencia explica que la página acaba de salir y está en fase beta. Sale **una vez por visita** (por pestaña, `sessionStorage`); con la casilla **«No mostrar otra vez»** se desactiva en ese dispositivo (`localStorage`, clave `beta-aviso-oculto`). No aparece en `moderacion.html` ni `temporizador.html`.
