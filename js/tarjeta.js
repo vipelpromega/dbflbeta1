@@ -92,6 +92,15 @@
       const id = "tf-" + c.id;
       const et = document.createElement("label"); et.className = "f-label"; et.htmlFor = id; et.textContent = T(c.etiqueta);
       const area = c.tipo === "textarea";
+      if (c.tipo === "casilla") {
+        const fila = document.createElement("div"); fila.className = "tarjeta-casilla";
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = id; cb.checked = !!c.valor;
+        const lb = document.createElement("label"); lb.htmlFor = id; lb.textContent = T(c.etiqueta);
+        fila.append(cb, lb); f.appendChild(fila);
+        if (c.ayuda) { const h = document.createElement("p"); h.className = "nota tarjeta-ayuda"; h.textContent = T(c.ayuda); f.appendChild(h); }
+        campos[c.id] = { esCasilla: true, value: "x", dataset: {}, focus: () => cb.focus(), get checked() { return cb.checked; } };
+        return;
+      }
       if (c.tipo === "imagenes") {
         const max = c.max || 3, lista = [];
         const cab = document.createElement("div"); cab.className = "f-label"; cab.textContent = T(c.etiqueta);
@@ -146,15 +155,15 @@
     const no = document.createElement("button"); no.type = "button"; no.className = "btn secondary"; no.textContent = T("Cancelar");
     const fila = document.createElement("div"); fila.className = "clave-botones"; fila.append(no, ok);
     f.append(error, fila);
-    const primero = Object.keys(campos).map((k) => campos[k]).find((x) => !x.value && !x.esImagenes) || campos[Object.keys(campos)[0]];
+    const primero = Object.keys(campos).map((k) => campos[k]).find((x) => !x.value && !x.esImagenes && !x.esCasilla) || campos[Object.keys(campos)[0]];
     const tj = abrirTarjeta(o.titulo, f, primero);
     no.addEventListener("click", tj.cerrar);
     f.addEventListener("submit", (e) => {
       e.preventDefault();
-      const valores = {}; Object.keys(campos).forEach((k) => { valores[k] = campos[k].esImagenes ? campos[k].lista.slice() : campos[k].value; });
+      const valores = {}; Object.keys(campos).forEach((k) => { valores[k] = campos[k].esImagenes ? campos[k].lista.slice() : campos[k].esCasilla ? campos[k].checked : campos[k].value; });
       error.textContent = "";
       if (Object.keys(campos).some((k) => campos[k].esImagenes && campos[k].ocupado())) { error.textContent = T("Espera a que terminen de cargar las imágenes."); return; }
-      const falta = Object.keys(campos).find((k) => !campos[k].esImagenes && campos[k].dataset.requerido === "1" && !campos[k].value.trim());
+      const falta = Object.keys(campos).find((k) => !campos[k].esImagenes && !campos[k].esCasilla && campos[k].dataset.requerido === "1" && !campos[k].value.trim());
       if (falta) { error.textContent = T("Completa los campos obligatorios."); campos[falta].focus(); return; }
       ok.disabled = true;
       Promise.resolve(o.enviar(valores)).then((r) => {

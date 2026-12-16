@@ -432,7 +432,7 @@
 
   Object.assign(EN, {"Advertencias": "Warnings", "Crítico": "Critical", "Moderado": "Moderate", "Advertencia crítica": "Critical warning", "Advertencia moderada": "Moderate warning"});
 
-  Object.assign(EN, {"Actualizaciones": "Updates", "Todavía no hay actualizaciones.": "There are no updates yet.", "No se pudieron cargar las actualizaciones.": "Couldn't load the updates."});
+  Object.assign(EN, {"Novedades": "What's new", "Todavía no hay novedades.": "Nothing new yet.", "No se pudieron cargar las novedades.": "Couldn't load what's new.", "hay nuevas": "new items", "Anónimo": "Anonymous", "Márcala para que tu sugerencia aparezca en la lista para los demás usuarios (sin tu nombre) y puedan votarla. Si no la marcas, solo la verán los administradores.": "Tick it so your suggestion appears in the list for other users (without your name) and they can vote on it. If you don't, only administrators will see it.", "Ver sugerencias": "View suggestions", "Sugerencias de la comunidad": "Community suggestions", "No se pudieron cargar las sugerencias.": "Couldn't load the suggestions.", "Todavía no hay sugerencias públicas.": "There are no public suggestions yet.", "Tu sugerencia": "Your suggestion", "Quitar mi voto": "Remove my vote", "Votar": "Vote", "Tuya": "Yours", "Pública": "Public", "Privada": "Private", "voto": "vote", "votos": "votes", "No puedes votar tu propia sugerencia.": "You can't vote on your own suggestion."});
 
   function traducirTodo() {
     if (lang !== "en") return;
