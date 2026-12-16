@@ -49,7 +49,7 @@
     function pintar(c) {
       var li = el("li", "mod-item" + (c.estado === "nuevo" ? " pend" : ""));
       li.appendChild(el("div", "mod-cabecera", (c.tipo === "error" ? "🐞 " : "💡 ") + c.titulo));
-      li.appendChild(el("div", "mod-sub", t(c.tipo === "error" ? "Error" : "Sugerencia") + " · @" + c.usuario + " · " + fecha(c.creado) + " · " + t(c.estado === "nuevo" ? "Nuevo" : c.estado === "visto" ? "Visto" : "Resuelto") + (c.tipo === "sugerencia" ? " · " + (c.publica ? t("Pública") + " · " + c.votos + " " + t(c.votos === 1 ? "voto" : "votos") : t("Privada")) : "")));
+      li.appendChild(el("div", "mod-sub", t(c.tipo === "error" ? "Error" : "Sugerencia") + " · @" + c.usuario + " · " + fecha(c.creado) + " · " + t(c.estado === "nuevo" ? "Nuevo" : c.estado === "visto" ? "Visto" : "Resuelto") + (c.tipo === "sugerencia" ? " · " + (c.publica ? t("Pública") + " · 👍 " + c.arriba + " · 👎 " + c.abajo : t("Privada")) : "")));
       li.appendChild(el("div", "mod-texto", c.texto));
       var acc = el("div", "mod-acc"); li.appendChild(acc);
       function boton(txt, cls, fn) { var b = el("button", "btn " + cls, t(txt)); b.type = "button"; b.addEventListener("click", function () { b.disabled = true; fn(b); }); acc.appendChild(b); return b; }

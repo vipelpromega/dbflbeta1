@@ -4969,7 +4969,7 @@ create table if not exists public.comentarios (
 );
 create index if not exists comentarios_estado_idx on public.comentarios (estado, creado desc);
 create index if not exists comentarios_usuario_idx on public.comentarios (usuario, creado desc);
-alter table public.comentarios add column if not exists publica boolean not null default false;  -- sugerencia visible para los demás usuarios (casilla «Anónimo»)
+alter table public.comentarios add column if not exists publica boolean not null default false;  -- sugerencia visible para los demás usuarios con nombre y foto (casilla «Privado» sin marcar)
 create index if not exists comentarios_publica_idx on public.comentarios (creado desc) where publica;
 create table if not exists public.comentario_votos (
   comentario uuid not null references public.comentarios (id) on delete cascade,
@@ -4978,12 +4978,21 @@ create table if not exists public.comentario_votos (
   primary key (comentario, usuario)
 );
 alter table public.comentario_votos enable row level security;
+-- Voto como reacción: 1 = pulgar arriba, -1 = pulgar abajo. Al introducirlo, las sugerencias que ya eran públicas
+-- (se habían enviado como «anónimas», sin nombre) vuelven a ser privadas para no mostrar un nombre que su autor quiso ocultar.
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'comentario_votos' and column_name = 'valor') then
+    alter table public.comentario_votos add column valor smallint not null default 1 check (valor in (1, -1));
+    update public.comentarios set publica = false where publica;
+  end if;
+end $$;
 revoke all on table public.comentario_votos from public, anon, authenticated;
 alter table public.comentarios enable row level security;
 revoke all on table public.comentarios from public, anon, authenticated;
 
 drop function if exists public.enviar_comentario(text, text, text, text, jsonb);
-create or replace function public.enviar_comentario(p_token text, p_tipo text, p_titulo text, p_texto text, p_imagenes jsonb default '[]'::jsonb, p_anonimo boolean default false)
+drop function if exists public.enviar_comentario(text, text, text, text, jsonb, boolean);
+create or replace function public.enviar_comentario(p_token text, p_tipo text, p_titulo text, p_texto text, p_imagenes jsonb default '[]'::jsonb, p_privado boolean default true)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; ti text; tx text;
 begin
@@ -5002,7 +5011,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'demasiadas');
   end if;
   insert into public.comentarios (usuario, tipo, titulo, texto, imagenes, publica)
-    values (v.id, p_tipo, ti, tx, coalesce(p_imagenes, '[]'::jsonb), p_tipo = 'sugerencia' and coalesce(p_anonimo, false));
+    values (v.id, p_tipo, ti, tx, coalesce(p_imagenes, '[]'::jsonb), p_tipo = 'sugerencia' and not coalesce(p_privado, true));
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -5020,7 +5029,8 @@ begin
       select jsonb_agg(x.j order by x.creado desc) from (
         select c.creado, jsonb_build_object('id', c.id, 'tipo', c.tipo, 'titulo', c.titulo, 'texto', c.texto, 'estado', c.estado, 'creado', c.creado,
                'imagenes', jsonb_array_length(c.imagenes), 'usuario', u.usuario, 'nombre', u.nombre,
-               'publica', c.publica, 'votos', (select count(*) from public.comentario_votos w where w.comentario = c.id)) j
+               'publica', c.publica, 'arriba', (select count(*) from public.comentario_votos w where w.comentario = c.id and w.valor = 1),
+               'abajo', (select count(*) from public.comentario_votos w where w.comentario = c.id and w.valor = -1)) j
           from public.comentarios c join public.usuarios u on u.id = c.usuario
          where (p_estado is null or c.estado = p_estado) and (p_antes is null or c.creado < p_antes)
          order by c.creado desc limit 30) x), '[]'::jsonb));
@@ -5068,42 +5078,57 @@ revoke all on function public.enviar_comentario(text, text, text, text, jsonb, b
 grant execute on function public.enviar_comentario(text, text, text, text, jsonb, boolean), public.listar_comentarios(text, text, timestamptz),
   public.comentario_imagenes(text, uuid), public.marcar_comentario(text, uuid, text), public.borrar_comentario(text, uuid) to anon, authenticated;
 
--- Sugerencias públicas (las enviadas con la casilla «Anónimo»): la lista no muestra quién las escribió. Más votadas primero.
--- p_token es opcional: con sesión se indica cuáles has votado (yo) y cuáles son tuyas (mia).
+-- Sugerencias públicas (las enviadas con la casilla «Privado» sin marcar): muestran foto y nombre de quien las envió.
+-- Las privadas no salen aquí nunca. Orden: mejor puntuación (👍 menos 👎) primero.
+-- p_token es opcional: con sesión se indica tu voto (yo: 1, -1 o 0) y cuáles son tuyas (mia).
 create or replace function public.sugerencias_publicas(p_token text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
 begin
   if p_token is not null then v := privado.usuario_de_token(p_token); end if;
   return jsonb_build_object('ok', true, 'items', coalesce((
-    select jsonb_agg(x.j order by x.votos desc, x.creado desc) from (
-      select c.creado, (select count(*) from public.comentario_votos w where w.comentario = c.id) votos,
+    select jsonb_agg(x.j order by x.puntos desc, x.creado desc) from (
+      select c.creado, p.arriba - p.abajo puntos,
              jsonb_build_object('id', c.id, 'titulo', c.titulo, 'texto', c.texto, 'estado', c.estado, 'creado', c.creado,
-               'votos', (select count(*) from public.comentario_votos w where w.comentario = c.id),
-               'yo', v.id is not null and exists (select 1 from public.comentario_votos w where w.comentario = c.id and w.usuario = v.id),
-               'mia', v.id is not null and c.usuario = v.id) j
-        from public.comentarios c where c.publica and c.tipo = 'sugerencia'
-       order by (select count(*) from public.comentario_votos w where w.comentario = c.id) desc, c.creado desc limit 50) x), '[]'::jsonb));
+               'arriba', p.arriba, 'abajo', p.abajo,
+               'yo', coalesce((select w.valor from public.comentario_votos w where w.comentario = c.id and w.usuario = v.id), 0),
+               'mia', v.id is not null and c.usuario = v.id,
+               'autor', jsonb_build_object('usuario', u.usuario, 'nombre', u.nombre, 'avatar', u.avatar)) j
+        from public.comentarios c
+        join public.usuarios u on u.id = c.usuario
+        cross join lateral (select count(*) filter (where w.valor = 1) arriba, count(*) filter (where w.valor = -1) abajo
+                              from public.comentario_votos w where w.comentario = c.id) p
+       where c.publica and c.tipo = 'sugerencia'
+       order by p.arriba - p.abajo desc, c.creado desc limit 50) x), '[]'::jsonb));
 end $$;
 
--- Votar / quitar el voto (alterna). Un voto por cuenta y sugerencia; no se puede votar la propia.
-create or replace function public.votar_sugerencia(p_token text, p_id uuid)
+-- Votar 👍 (1) o 👎 (-1). Tocar el mismo voto otra vez lo quita; tocar el otro lo cambia. No se vota la propia.
+drop function if exists public.votar_sugerencia(text, uuid);
+create or replace function public.votar_sugerencia(p_token text, p_id uuid, p_valor integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v public.usuarios; c public.comentarios; ya boolean;
+declare v public.usuarios; c public.comentarios; antes smallint; ahora integer;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_valor is null or p_valor not in (1, -1) then return jsonb_build_object('ok', false, 'error', 'valor'); end if;
   select * into c from public.comentarios where id = p_id and publica and tipo = 'sugerencia';
   if c.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   if c.usuario = v.id then return jsonb_build_object('ok', false, 'error', 'propia'); end if;
-  delete from public.comentario_votos where comentario = c.id and usuario = v.id;
-  ya := not found;
-  if ya then insert into public.comentario_votos (comentario, usuario) values (c.id, v.id); end if;
-  return jsonb_build_object('ok', true, 'yo', ya, 'votos', (select count(*) from public.comentario_votos where comentario = c.id));
+  select valor into antes from public.comentario_votos where comentario = c.id and usuario = v.id;
+  if antes is not null and antes = p_valor then
+    delete from public.comentario_votos where comentario = c.id and usuario = v.id; ahora := 0;
+  else
+    insert into public.comentario_votos (comentario, usuario, valor) values (c.id, v.id, p_valor)
+      on conflict (comentario, usuario) do update set valor = excluded.valor, creado = now();
+    ahora := p_valor;
+  end if;
+  return jsonb_build_object('ok', true, 'yo', ahora,
+    'arriba', (select count(*) from public.comentario_votos where comentario = c.id and valor = 1),
+    'abajo', (select count(*) from public.comentario_votos where comentario = c.id and valor = -1));
 end $$;
 
-revoke all on function public.sugerencias_publicas(text), public.votar_sugerencia(text, uuid) from public, anon, authenticated;
-grant execute on function public.sugerencias_publicas(text), public.votar_sugerencia(text, uuid) to anon, authenticated;
+revoke all on function public.sugerencias_publicas(text), public.votar_sugerencia(text, uuid, integer) from public, anon, authenticated;
+grant execute on function public.sugerencias_publicas(text), public.votar_sugerencia(text, uuid, integer) to anon, authenticated;
 
 -- ---------- Mantenimiento: advertencias que se muestran como iconos arriba a la derecha de toda la web ----------
 -- Las envía el panel de administración privado (Mantenimiento → Enviar advertencia) y las ve todo el mundo (también invitados).

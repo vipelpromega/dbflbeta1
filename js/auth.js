@@ -611,7 +611,7 @@
   }
   function bloquear(id, valor) { return conSesion("bloquear", { p_id: id, p_valor: !!valor }); }
   function misBloqueados() { return conSesion("mis_bloqueados", {}); }
-  function enviarComentario(tipo, titulo, texto, imagenes, anonimo) { return conSesion("enviar_comentario", { p_tipo: tipo, p_titulo: titulo, p_texto: texto, p_imagenes: imagenes || [], p_anonimo: !!anonimo }); }
+  function enviarComentario(tipo, titulo, texto, imagenes, privado) { return conSesion("enviar_comentario", { p_tipo: tipo, p_titulo: titulo, p_texto: texto, p_imagenes: imagenes || [], p_privado: privado !== false }); }
   function reportarUsuario(id, motivo, imagenes) { return conSesion("reportar_usuario", { p_id: id, p_motivo: motivo, p_imagenes: imagenes || [] }); }
   // Panel de administración (rango «Administrador» y @yauyo) y mensajes globales
   function tienePanel() { var u = usuarioActual(); return !!(u && u.panel); }
@@ -942,7 +942,9 @@
     actualizaciones: function () { return rpc("actualizaciones_lista", {}).then(function (r) { return r && r.ok ? r : { ok: false }; }, function () { return { ok: false }; }); },
     enviarComentario: enviarComentario,
     sugerenciasPublicas: function () { var s = leerSesion(); return rpc("sugerencias_publicas", { p_token: s ? s.token : null }).then(function (r) { return r && r.ok ? r : { ok: false }; }, function () { return { ok: false }; }); },
-    votarSugerencia: function (id) { return conSesion("votar_sugerencia", { p_id: id }); },
+    votarSugerencia: function (id, valor) { return conSesion("votar_sugerencia", { p_id: id, p_valor: valor }); },
+    // Foto de perfil (o inicial sobre el color de la cuenta) de otro usuario; solo acepta imágenes data: válidas
+    avatarDe: function (nodo, u) { rellenarAvatar(nodo, { usuario: u.usuario || u.nombre, avatar: typeof u.avatar === "string" && RE_AVATAR.test(u.avatar) ? u.avatar : null }, false); },
     listarComentarios: function (estado, antes) { return conSesion("listar_comentarios", { p_estado: estado || null, p_antes: antes || null }); },
     comentarioImagenes: function (id) { return conSesion("comentario_imagenes", { p_id: id }); },
     marcarComentario: function (id, estado) { return conSesion("marcar_comentario", { p_id: id, p_estado: estado }); },

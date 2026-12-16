@@ -378,7 +378,7 @@
     "Si está activado, no se mostrarán las fotos de perfil de quienes votan.": "If enabled, the profile photos of voters won't be shown.",
     "Publicar encuesta": "Publish poll", "Encuesta publicada.": "Poll published.", "Encuestas publicadas": "Published polls",
     "Esta encuesta se mostrará a todos los usuarios. ¿Publicarla?": "This poll will be shown to all users. Publish it?",
-    "Todavía no hay encuestas.": "There are no polls yet.", "voto": "vote", "votos": "votes", "Más tarde": "Later",
+    "Todavía no hay encuestas.": "There are no polls yet.", "Más tarde": "Later",
     "Inicia sesión para votar": "Sign in to vote", "Escribe la pregunta.": "Write the question.", "Ya no existe.": "It no longer exists.",
     "La pregunta es demasiado larga (máx. 200 caracteres).": "The question is too long (max. 200 characters).", "Las opciones no son válidas.": "The options are not valid.", "Ninguna opción puede estar vacía.": "No option can be empty.", "Una opción es demasiado larga (máx. 100 caracteres).": "An option is too long (max. 100 characters).", "Hay opciones repetidas.": "There are repeated options.", "Añade al menos 2 opciones.": "Add at least 2 options.", "Puedes añadir hasta 10 opciones.": "You can add up to 10 options."
   });
@@ -432,7 +432,7 @@
 
   Object.assign(EN, {"Advertencias": "Warnings", "Crítico": "Critical", "Moderado": "Moderate", "Advertencia crítica": "Critical warning", "Advertencia moderada": "Moderate warning"});
 
-  Object.assign(EN, {"Novedades": "What's new", "Todavía no hay novedades.": "Nothing new yet.", "No se pudieron cargar las novedades.": "Couldn't load what's new.", "hay nuevas": "new items", "Anónimo": "Anonymous", "Márcala para que tu sugerencia aparezca en la lista para los demás usuarios (sin tu nombre) y puedan votarla. Si no la marcas, solo la verán los administradores.": "Tick it so your suggestion appears in the list for other users (without your name) and they can vote on it. If you don't, only administrators will see it.", "Ver sugerencias": "View suggestions", "Sugerencias de la comunidad": "Community suggestions", "No se pudieron cargar las sugerencias.": "Couldn't load the suggestions.", "Todavía no hay sugerencias públicas.": "There are no public suggestions yet.", "Tu sugerencia": "Your suggestion", "Quitar mi voto": "Remove my vote", "Votar": "Vote", "Tuya": "Yours", "Pública": "Public", "Privada": "Private", "voto": "vote", "votos": "votes", "No puedes votar tu propia sugerencia.": "You can't vote on your own suggestion."});
+  Object.assign(EN, {"Novedades": "What's new", "Todavía no hay novedades.": "Nothing new yet.", "No se pudieron cargar las novedades.": "Couldn't load what's new.", "hay nuevas": "new items", "Privado": "Private", "Si la marcas, solo la verán los administradores. Si no, aparecerá en la lista pública con tu nombre y tu foto, y los demás podrán votarla.": "If you tick it, only administrators will see it. If not, it will appear in the public list with your name and photo, and others can vote on it.", "Me gusta": "Like", "No me gusta": "Dislike", "Ver sugerencias": "View suggestions", "Sugerencias de la comunidad": "Community suggestions", "No se pudieron cargar las sugerencias.": "Couldn't load the suggestions.", "Todavía no hay sugerencias públicas.": "There are no public suggestions yet.", "Tu sugerencia": "Your suggestion", "Tuya": "Yours", "Pública": "Public", "Privada": "Private", "No puedes votar tu propia sugerencia.": "You can't vote on your own suggestion."});
 
   function traducirTodo() {
     if (lang !== "en") return;
