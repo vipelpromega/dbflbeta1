@@ -5071,7 +5071,7 @@ grant execute on function public.enviar_comentario(text, text, text, text, jsonb
 -- Sugerencias públicas (las enviadas con la casilla «Anónimo»): la lista no muestra quién las escribió. Más votadas primero.
 -- p_token es opcional: con sesión se indica cuáles has votado (yo) y cuáles son tuyas (mia).
 create or replace function public.sugerencias_publicas(p_token text default null)
-returns jsonb language plpgsql stable security definer set search_path = '' as $$
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
 begin
   if p_token is not null then v := privado.usuario_de_token(p_token); end if;
@@ -5243,3 +5243,6 @@ grant execute on function public.guardar_visibilidad_mensajes(text, text[]), pub
   public.chat_borrar(text, bigint), public.chat_ocultar(text, uuid), public.chat_amigos(text), public.chat_usuario(text, uuid),
   public.chat_mod_conversaciones(text), public.chat_mod_mensajes(text, uuid), public.chat_fijar(text, bigint, boolean), public.chat_ocultar_mensajes(text, bigint[]),
   public.chat_borrar_varios(text, bigint[]), public.chat_reportar(text, bigint, text, text), public.chat_mod_reportes(text), public.chat_mod_resolver(text, bigint, boolean) to anon, authenticated;
+
+-- Recarga la caché de esquema de la API para que las funciones nuevas estén disponibles al instante
+notify pgrst, 'reload schema';
