@@ -1,6 +1,6 @@
 .version-pagina { position: fixed; right: 10px; bottom: 6px; z-index: 5; font-size: 11px; line-height: 1; color: var(--muted); opacity: .75; pointer-events: none; user-select: none; }
 .beta-cab { display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }
-.beta-ico { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 15px; background: rgba(202, 80, 16, .14); color: #ca5010; }
+.beta-ico { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 7px; background: rgba(202, 80, 16, .14); color: #ca5010; }
 .beta-ico svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .beta-texto { min-width: 0; }
 .beta-p { margin: 0 0 8px; font-size: 14px; }
