@@ -58,12 +58,20 @@ alter table public.usuarios add column if not exists suspendida    boolean not n
 alter table public.usuarios add column if not exists preferencias jsonb not null default '{}'::jsonb;
 alter table public.usuarios add column if not exists suspendida_en timestamptz;
 
--- Bot oficial de la página: cuenta del sistema que solo ENVÍA avisos (estado de reportes, bienvenida…). No tiene contraseña válida,
+-- Bot oficial de la página: cuenta del sistema que solo ENVÍA avisos (estado de los reportes de errores). No tiene contraseña válida,
 -- no se puede entrar con ella ni escribirle, no sale en listas ni búsquedas y el panel no puede tocarla.
 alter table public.usuarios add column if not exists es_bot boolean not null default false;
-insert into public.usuarios (usuario, nombre, rol, clave, es_bot)
-values ('bot', 'Bot oficial', 'miembro', '!sin-acceso', true)
-on conflict (usuario) do nothing;   -- (si alguien ya hubiera tomado «bot», no se toca su cuenta y simplemente no habrá bot)
+-- Su usuario es @dbfl. Si ya existía con otro nombre (@bot) se renombra; si una persona ya tuviera @dbfl no se toca su cuenta.
+do $$ begin
+  if exists (select 1 from public.usuarios where es_bot) then
+    if not exists (select 1 from public.usuarios where usuario = 'dbfl' and not es_bot) then
+      update public.usuarios set usuario = 'dbfl' where es_bot and usuario <> 'dbfl';
+    end if;
+  else
+    insert into public.usuarios (usuario, nombre, rol, clave, es_bot)
+    values ('dbfl', 'Bot oficial', 'miembro', '!sin-acceso', true) on conflict (usuario) do nothing;
+  end if;
+end $$;
 create or replace function privado.es_bot(p_id uuid) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.usuarios where id = p_id and es_bot)
 $$;
@@ -529,7 +537,6 @@ begin
   end;
 
   update public.codigos set usado_por = v_id where hash = v_hash;
-  perform privado.bot_decir(v_id, '¡Bienvenido/a! Soy el bot oficial de la página. Aquí te avisaré del estado de tus reportes y sugerencias. Por ahora solo puedes leer mis mensajes, no responderme.');
   perform privado.evento('cuenta_creada', jsonb_build_object('usuario', v_usuario));
   v_sesion := privado.nueva_sesion(v_id);
   perform privado.anotar(v_id, 'registro');
@@ -5049,9 +5056,9 @@ begin
   end if;
   insert into public.comentarios (usuario, tipo, titulo, texto, imagenes, publica)
     values (v.id, p_tipo, ti, tx, coalesce(p_imagenes, '[]'::jsonb), p_tipo = 'sugerencia' and not coalesce(p_privado, true));
-  perform privado.bot_decir(v.id, case when p_tipo = 'error' then 'Recibimos tu reporte «' || ti || '». Te avisaré aquí cuando cambie de estado.'
-    when not coalesce(p_privado, true) then 'Recibimos tu sugerencia «' || ti || '». Ya aparece en la lista pública, donde los demás pueden votarla. Te avisaré aquí cuando cambie de estado.'
-    else 'Recibimos tu sugerencia «' || ti || '». Solo la verán los administradores. Te avisaré aquí cuando cambie de estado.' end);
+  if p_tipo = 'error' then   -- el bot solo avisa de los reportes de errores (no de las sugerencias)
+    perform privado.bot_decir(v.id, 'Estimado usuario: hemos recibido su reporte «' || ti || '». Le informaremos por este medio cuando cambie su estado.');
+  end if;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -5090,7 +5097,7 @@ end $$;
 
 create or replace function public.marcar_comentario(p_token text, p_id uuid, p_estado text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v public.usuarios; c public.comentarios; q text;
+declare v public.usuarios; c public.comentarios;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
@@ -5099,12 +5106,11 @@ begin
   select * into c from public.comentarios where id = p_id;
   if c.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   update public.comentarios set estado = p_estado where id = p_id;
-  -- el bot avisa a quien lo envió cuando cambia a «en revisión» (visto) o «resuelto»
-  if c.estado is distinct from p_estado and p_estado <> 'nuevo' then
-    q := case when c.tipo = 'error' then 'reporte' else 'sugerencia' end;
+  -- el bot avisa a quien envió un REPORTE cuando pasa a «en revisión» (visto) o «resuelto»
+  if c.tipo = 'error' and c.estado is distinct from p_estado and p_estado <> 'nuevo' then
     perform privado.bot_decir(c.usuario, case when p_estado = 'visto'
-      then 'Tu ' || q || ' «' || c.titulo || '» está en revisión.'
-      else 'Tu ' || q || ' «' || c.titulo || '» ya fue resuelta. ¡Gracias por ayudarnos a mejorar!' end);
+      then 'Estimado usuario: su reporte «' || c.titulo || '» se encuentra en revisión.'
+      else 'Estimado usuario: su reporte «' || c.titulo || '» ha sido resuelto. Agradecemos su colaboración.' end);
   end if;
   return jsonb_build_object('ok', true);
 end $$;
