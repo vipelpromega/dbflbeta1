@@ -249,10 +249,10 @@ Al **enviar una sugerencia** hay una casilla **Privado** (desmarcada por defecto
 - Al entrar, una tarjeta flotante con icono de advertencia explica que la página acaba de salir y está en fase beta. Sale **una vez por visita** (por pestaña, `sessionStorage`); con la casilla **«No mostrar otra vez»** se desactiva en ese dispositivo (`localStorage`, clave `beta-aviso-oculto`). No aparece en `moderacion.html` ni `temporizador.html`.
 
 ## Bot oficial
-Cuenta del sistema `@dbfl` («Bot oficial») que **solo envía mensajes**: aparece en Comunicación como una conversación de solo lectura (sin caja para escribir; nadie puede escribirle). Usa un tono formal y avisa únicamente de los **reportes de errores** del Buzón (no hay bienvenida ni avisos de sugerencias):
-- al recibir el reporte: «hemos recibido su reporte…»;
-- cuando un administrador lo pasa a «Visto» en Panel → Buzón: «se encuentra en revisión»;
-- cuando lo pasa a «Resuelto»: «ha sido resuelto».
-Volver a «Nuevo» o repetir el mismo estado no envía nada. Los textos están en `supabase/schema.sql` (`enviar_comentario` y `marcar_comentario`).
+Cuenta del sistema `@dbfl` (nombre **DBFL**, con los roles **Administrador** y **Verificado**, que solo se muestran: no dan permisos) que **solo envía mensajes**: aparece en Comunicación como una conversación de solo lectura (sin caja para escribir; nadie puede escribirle). Usa un tono formal, sin bienvenida ni avisos de sugerencias. Avisa de:
+- **Reportes de errores** del Buzón: al recibirlos («hemos recibido su reporte…»), al pasar a «Visto» («se encuentra en revisión») y a «Resuelto» («ha sido resuelto»). Volver a «Nuevo» o repetir el estado no envía nada.
+- **Denuncias del chat**: cuando moderación resuelve una denuncia, avisa a quien denunció (con o sin mensaje eliminado; solo la primera vez).
+- **Acción de moderación contra usted**: si moderación borra un mensaje de alguien por una denuncia, el bot se lo informa con el motivo.
+Los textos están en `supabase/schema.sql` (`enviar_comentario`, `marcar_comentario`, `chat_mod_resolver`).
 
-No tiene contraseña válida (no se puede iniciar sesión con ella), no sale en la lista de usuarios ni en las búsquedas, y el panel de administración rechaza modificarla (restablecer clave, suspender, eliminar, roles). Se crea sola al ejecutar `supabase/schema.sql` (si ya existía como `@bot`, se renombra a `@dbfl`; si una persona ya tuviera `@dbfl`, no se toca esa cuenta y no habrá bot). Funciones: `privado.bot_decir(usuario, texto)`, `privado.es_bot(id)`.
+No tiene contraseña válida (no se puede iniciar sesión con ella), no sale en la lista de usuarios ni en las búsquedas, y el panel de administración rechaza modificarla (restablecer clave, suspender, eliminar, roles). Se crea sola al ejecutar `supabase/schema.sql` (si ya existía como `@bot`, se renombra a `@dbfl`; si una persona ya tuviera `@dbfl`, no se toca esa cuenta y no habrá bot). El rol «Verificado» se crea si no existe. Funciones: `privado.bot_decir(usuario, texto)`, `privado.es_bot(id)`.

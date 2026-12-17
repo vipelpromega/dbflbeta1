@@ -67,9 +67,10 @@ do $$ begin
     if not exists (select 1 from public.usuarios where usuario = 'dbfl' and not es_bot) then
       update public.usuarios set usuario = 'dbfl' where es_bot and usuario <> 'dbfl';
     end if;
+    update public.usuarios set nombre = 'DBFL' where es_bot and nombre <> 'DBFL';
   else
     insert into public.usuarios (usuario, nombre, rol, clave, es_bot)
-    values ('dbfl', 'Bot oficial', 'miembro', '!sin-acceso', true) on conflict (usuario) do nothing;
+    values ('dbfl', 'DBFL', 'miembro', '!sin-acceso', true) on conflict (usuario) do nothing;
   end if;
 end $$;
 create or replace function privado.es_bot(p_id uuid) returns boolean language sql stable security definer set search_path = '' as $$
@@ -960,6 +961,15 @@ insert into public.roles (id, nombre, descripcion, prioridad, forma, simbolo, co
   ('ant-3a', '3 años', 'Lleva 3 años en la página.', 901, 'rombo', 'estrella', '#ff9ad5', '#c026d3', '#ffffff', true, 1095),
   ('ant-5a', '5 años o más', 'Lleva 5 años o más en la página.', 900, 'dentado', 'corona', '#ff9a6b', '#e11d48', '#ffffff', true, 1825)
 on conflict (id) do nothing;
+
+-- Rol «Verificado» (cuenta verificada oficialmente) y roles del bot oficial: Administrador + Verificado (solo se muestran; no dan permisos).
+insert into public.roles (id, nombre, descripcion, prioridad, forma, simbolo, color1, color2, sistema)
+select 'verificado', 'Verificado', 'Cuenta verificada oficialmente.', 3, 'dentado', 'palomita', '#6fd0ff', '#0067c0', true
+ where not exists (select 1 from public.roles where lower(btrim(nombre)) = 'verificado');
+insert into public.usuario_roles (usuario_id, rol_id)
+select u.id, r.id from public.usuarios u, public.roles r
+ where u.es_bot and (r.id = 'admin' or lower(btrim(r.nombre)) = 'verificado')
+on conflict do nothing;
 
 -- Roles de una cuenta (ordenados por prioridad: el primero es el que se ve junto al nombre)
 create or replace function privado.roles_de(p_uid uuid)
@@ -4936,21 +4946,33 @@ end $$;
 
 create or replace function public.chat_mod_resolver(p_token text, p_id bigint, p_borrar boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v public.usuarios; r public.chat_reportes;
+declare v public.usuarios; r public.chat_reportes; pendientes uuid[]; existia boolean; motivo text;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
   select * into r from public.chat_reportes where id = p_id;
   if r.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  select coalesce(array_agg(reporta), '{}') into pendientes from public.chat_reportes where msg = r.msg and estado = 'pendiente';
   update public.chat_reportes set estado = 'resuelto' where msg = r.msg;
   insert into public.mod_registro (actor, actor_usuario, accion, objetivo, detalle)
     select v.id, v.usuario, 'resolver_reporte', u.usuario, left(r.texto, 60) from public.usuarios u where u.id = r.autor;
+  existia := exists (select 1 from public.chat_mensajes where id = r.msg);
   if coalesce(p_borrar, false) then
     insert into public.mod_registro (actor, actor_usuario, accion, objetivo, detalle)
       select v.id, v.usuario, 'borrar_mensaje', u.usuario, left(r.texto, 60) from public.usuarios u where u.id = r.autor
        and exists (select 1 from public.chat_mensajes where id = r.msg);
     delete from public.chat_mensajes where id = r.msg;
+  end if;
+  -- el bot informa a quienes denunciaron (solo la primera vez que se resuelve) y, si se borró el mensaje, a su autor
+  perform privado.bot_decir(x, case when coalesce(p_borrar, false) and existia
+      then 'Su denuncia del chat ha sido revisada por el equipo de moderación y se ha eliminado el mensaje denunciado.'
+      else 'Su denuncia del chat ha sido revisada por el equipo de moderación. No se aplicó ninguna medida sobre el mensaje denunciado.' end)
+    from unnest(pendientes) x;
+  if coalesce(p_borrar, false) and existia then
+    motivo := case r.motivo when 'spam' then 'spam' when 'acoso' then 'acoso' when 'inapropiado' then 'contenido inapropiado' else 'otros motivos' end;
+    perform privado.bot_decir(r.autor, 'Acción de moderación: su mensaje «' || left(r.texto, 60) || case when char_length(r.texto) > 60 then '…' else '' end
+      || '» ha sido eliminado tras una denuncia por ' || motivo || '. Le recordamos respetar las normas de la comunidad.');
   end if;
   perform privado.mod_podar();
   return jsonb_build_object('ok', true);
@@ -5057,7 +5079,7 @@ begin
   insert into public.comentarios (usuario, tipo, titulo, texto, imagenes, publica)
     values (v.id, p_tipo, ti, tx, coalesce(p_imagenes, '[]'::jsonb), p_tipo = 'sugerencia' and not coalesce(p_privado, true));
   if p_tipo = 'error' then   -- el bot solo avisa de los reportes de errores (no de las sugerencias)
-    perform privado.bot_decir(v.id, 'Estimado usuario: hemos recibido su reporte «' || ti || '». Le informaremos por este medio cuando cambie su estado.');
+    perform privado.bot_decir(v.id, 'Hemos recibido su reporte «' || ti || '». Le informaremos por este medio cuando cambie su estado.');
   end if;
   return jsonb_build_object('ok', true);
 end $$;
@@ -5109,8 +5131,8 @@ begin
   -- el bot avisa a quien envió un REPORTE cuando pasa a «en revisión» (visto) o «resuelto»
   if c.tipo = 'error' and c.estado is distinct from p_estado and p_estado <> 'nuevo' then
     perform privado.bot_decir(c.usuario, case when p_estado = 'visto'
-      then 'Estimado usuario: su reporte «' || c.titulo || '» se encuentra en revisión.'
-      else 'Estimado usuario: su reporte «' || c.titulo || '» ha sido resuelto. Agradecemos su colaboración.' end);
+      then 'Su reporte «' || c.titulo || '» se encuentra en revisión.'
+      else 'Su reporte «' || c.titulo || '» ha sido resuelto. Agradecemos su colaboración.' end);
   end if;
   return jsonb_build_object('ok', true);
 end $$;
