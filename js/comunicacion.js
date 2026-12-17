@@ -177,7 +177,9 @@
       nombre = c.otro.nombre;
       pintarAvatar(av, c.otro);
     }
-    fila.appendChild(el("span", "chat-item-nombre", nombre));
+    var lina = el("span", "chat-item-linea"); lina.appendChild(el("span", "chat-item-nombre", nombre));
+    if (!c.a && c.otro && A.iconoRol) { var irc = A.iconoRol(c.otro); if (irc) lina.appendChild(irc); }
+    fila.appendChild(lina);   // rol de mayor prioridad, como junto al nombre en otras páginas
     if (c.fijada) { var pin = svg("M9 4h6l-1 5 3 3v2H7v-2l3-3z|M12 14v6"); pin.setAttribute("class", "chat-item-ico"); pin.setAttribute("aria-label", tr("Fijada")); fila.appendChild(pin); }
     if (c.silenciada) { var sil = svg("M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5z|M10 20a2 2 0 0 0 4 0|M4 4l16 16"); sil.setAttribute("class", "chat-item-ico"); sil.setAttribute("aria-label", tr("Silenciada")); fila.appendChild(sil); }
     fila.appendChild(el("span", "chat-item-hora", horaLista(c.en)));
@@ -303,7 +305,9 @@
       var li = el("li"), b = el("button", "chat-item"); b.type = "button";
       var av = el("span"); b.appendChild(av); pintarAvatar(av, u);
       var d = el("span", "chat-item-datos");
-      d.appendChild(el("span", "chat-item-nombre", u.nombre));
+      var lin = el("span", "chat-item-linea"); lin.appendChild(el("span", "chat-item-nombre", u.nombre));
+      var irb = A.iconoRol && A.iconoRol(u); if (irb) lin.appendChild(irb);
+      d.appendChild(lin);
       d.appendChild(el("span", "chat-item-texto", u.puede ? "@" + u.usuario : tr("No recibe mensajes tuyos")));
       b.appendChild(d);
       if (!u.puede) b.disabled = true;
@@ -380,6 +384,14 @@
     pintarAvatar(av, activa.otro);
     wrap.classList.toggle("en-linea", activa.otro.estado === "online");
     nombre.textContent = activa.otro.nombre;
+    // Roles de la otra persona (como en su perfil): todos los iconos junto al nombre, con su nombre al pasar el cursor
+    var rolesEl = document.getElementById("chat-cab-roles");
+    if (!rolesEl) {
+      var linea = el("span", "chat-cab-linea"); nombre.parentNode.insertBefore(linea, nombre); linea.appendChild(nombre);
+      rolesEl = el("span", "chat-cab-roles"); rolesEl.id = "chat-cab-roles"; linea.appendChild(rolesEl);
+    }
+    rolesEl.textContent = "";
+    if (A.rolesDe && A.iconoDeRol) A.rolesDe(activa.otro).filter(function (x) { return !x.insignia; }).forEach(function (x) { rolesEl.appendChild(A.iconoDeRol(x)); });
     if (RE_ID.test(activa.otro.id)) nombre.href = "perfil.html?id=" + encodeURIComponent(activa.otro.id);
     sub.classList.toggle("escribiendo", !!activa.escribiendo);
     sub.textContent = activa.otro.bot ? tr("Bot oficial · solo lectura") : activa.escribiendo ? tr("escribiendo…") : "@" + activa.otro.usuario + (activa.otro.estado === "online" ? " · " + tr("En línea") : "");

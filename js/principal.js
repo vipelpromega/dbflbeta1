@@ -196,16 +196,24 @@
       if (!r.usuarios.length) vacio.textContent = r.miembro ? t("Todavía no hay usuarios registrados.") : t("Nadie ha activado ser visible para invitados.");
       contar();
     }
+    // «ajenos»: cuentas que el servidor incluye en los estados pero no en la lista (p. ej. cuentas del sistema). Se ignoran al comparar:
+    // si no, parecería que la lista cambió y se reconstruiría entera cada 2 s (las fotos parpadeaban).
+    var ajenos = {}, cargando = false;
     function cargar() {
-      return window.Auth.listaUsuarios().then(function (r) {
+      cargando = true;
+      return Promise.all([window.Auth.listaUsuarios(), window.Auth.estadosUsuarios()]).then(function (rs) {
+        var r = rs[0], e = rs[1];
         if (!r.ok) { resumen.textContent = ""; vacio.hidden = false; vacio.textContent = t("No se pudo cargar la lista de usuarios."); return; }
         construir(r);
-      });
+        ajenos = {};
+        if (e && e.ok) e.estados.forEach(function (x) { if (!filas[x.id]) ajenos[x.id] = 1; });
+      }).then(function () { cargando = false; }, function () { cargando = false; });
     }
     function refrescar() {
-      if (document.hidden) return;
+      if (document.hidden || cargando) return;
       window.Auth.estadosUsuarios().then(function (r) {
-        if (!r.ok) return;
+        if (!r.ok || cargando) return;
+        r.estados = r.estados.filter(function (x) { return !ajenos[x.id]; });
         var nuevos = r.estados.map(function (x) { return x.id; }).join(",");
         // Si cambió quién aparece en la lista (altas, bajas o cambios de visibilidad), se vuelve a cargar completa
         var mismos = nuevos.split(",").sort().join(",") === ids.split(",").sort().join(",");

@@ -249,10 +249,13 @@ Al **enviar una sugerencia** hay una casilla **Privado** (desmarcada por defecto
 - Al entrar, una tarjeta flotante con icono de advertencia explica que la página acaba de salir y está en fase beta. Sale **una vez por visita** (por pestaña, `sessionStorage`); con la casilla **«No mostrar otra vez»** se desactiva en ese dispositivo (`localStorage`, clave `beta-aviso-oculto`). No aparece en `moderacion.html` ni `temporizador.html`.
 
 ## Bot oficial
-Cuenta del sistema `@dbfl` (nombre **DBFL**, con los roles **Administrador** y **Verificado**, que solo se muestran: no dan permisos) que **solo envía mensajes**: aparece en Comunicación como una conversación de solo lectura (sin caja para escribir; nadie puede escribirle). Usa un tono formal, sin bienvenida ni avisos de sugerencias. Avisa de:
+Cuenta del sistema `@dbfl` (nombre **DBFL**, con el rol **Verificado**, que solo se muestra: no da permisos) que **solo envía mensajes**: aparece en Comunicación como una conversación de solo lectura (sin caja para escribir; nadie puede escribirle). Usa un tono formal, sin bienvenida ni avisos de sugerencias. Avisa de:
 - **Reportes de errores** del Buzón: al recibirlos («hemos recibido su reporte…»), al pasar a «Visto» («se encuentra en revisión») y a «Resuelto» («ha sido resuelto»). Volver a «Nuevo» o repetir el estado no envía nada.
 - **Denuncias del chat**: cuando moderación resuelve una denuncia, avisa a quien denunció (con o sin mensaje eliminado; solo la primera vez).
 - **Acción de moderación contra usted**: si moderación borra un mensaje de alguien por una denuncia, el bot se lo informa con el motivo.
 Los textos están en `supabase/schema.sql` (`enviar_comentario`, `marcar_comentario`, `chat_mod_resolver`).
 
 No tiene contraseña válida (no se puede iniciar sesión con ella), no sale en la lista de usuarios ni en las búsquedas, y el panel de administración rechaza modificarla (restablecer clave, suspender, eliminar, roles). Se crea sola al ejecutar `supabase/schema.sql` (si ya existía como `@bot`, se renombra a `@dbfl`; si una persona ya tuviera `@dbfl`, no se toca esa cuenta y no habrá bot). El rol «Verificado» se crea si no existe. Funciones: `privado.bot_decir(usuario, texto)`, `privado.es_bot(id)`.
+
+## Roles en el chat
+En **Comunicación** se ven los roles de la otra persona como en su perfil: en la cabecera de la conversación, **todos** sus iconos de rol junto al nombre (con el nombre del rol al pasar el cursor) y, en la lista de conversaciones y en la búsqueda, el icono del rol de mayor prioridad. Las insignias de antigüedad no se muestran aquí (igual que junto al nombre en otras páginas). El servidor los envía en `chat_conversaciones`, `chat_mensajes`, `chat_usuario` y `chat_buscar` (`privado.roles_chat`).

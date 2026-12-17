@@ -962,13 +962,14 @@ insert into public.roles (id, nombre, descripcion, prioridad, forma, simbolo, co
   ('ant-5a', '5 años o más', 'Lleva 5 años o más en la página.', 900, 'dentado', 'corona', '#ff9a6b', '#e11d48', '#ffffff', true, 1825)
 on conflict (id) do nothing;
 
--- Rol «Verificado» (cuenta verificada oficialmente) y roles del bot oficial: Administrador + Verificado (solo se muestran; no dan permisos).
+-- Rol «Verificado» (cuenta verificada oficialmente) y rol del bot oficial: Verificado (solo se muestra; no da permisos).
 insert into public.roles (id, nombre, descripcion, prioridad, forma, simbolo, color1, color2, sistema)
 select 'verificado', 'Verificado', 'Cuenta verificada oficialmente.', 3, 'dentado', 'palomita', '#6fd0ff', '#0067c0', true
  where not exists (select 1 from public.roles where lower(btrim(nombre)) = 'verificado');
+delete from public.usuario_roles where rol_id = 'admin' and usuario_id in (select id from public.usuarios where es_bot);   -- (ya no tiene «Administrador»)
 insert into public.usuario_roles (usuario_id, rol_id)
 select u.id, r.id from public.usuarios u, public.roles r
- where u.es_bot and (r.id = 'admin' or lower(btrim(r.nombre)) = 'verificado')
+ where u.es_bot and lower(btrim(r.nombre)) = 'verificado'
 on conflict do nothing;
 
 -- Roles de una cuenta (ordenados por prioridad: el primero es el que se ve junto al nombre)
@@ -990,6 +991,12 @@ returns jsonb language sql stable security definer set search_path = '' as $$
                and r2.dias_antiguedad <= floor(extract(epoch from (now() - u2.creado)) / 86400))));
 $$;
 revoke all on function privado.roles_de(uuid) from public, anon, authenticated;
+-- Roles que se muestran junto al nombre en el chat (sin las insignias de antigüedad)
+create or replace function privado.roles_chat(p_uid uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements(privado.roles_de(p_uid)) x where not coalesce((x->>'insignia')::boolean, false)
+$$;
+revoke all on function privado.roles_chat(uuid) from public, anon, authenticated;
 
 -- Lista pública de roles (para la página «Roles»)
 create or replace function public.lista_roles()
@@ -1605,7 +1612,7 @@ begin
                 and privado.ve_estado(u.id, u.visibilidades, u.visible_invitados, v.id, v_miembro)
                  then 'online' else 'offline'
              end))
-      from (select * from public.usuarios u0 where not u0.suspendida and not (v_miembro and privado.bloqueado_entre(v.id, u0.id)) order by lower(u0.nombre), u0.id limit 60) u), '[]'::jsonb));
+      from (select * from public.usuarios u0 where not u0.suspendida and not u0.es_bot and not (v_miembro and privado.bloqueado_entre(v.id, u0.id)) order by lower(u0.nombre), u0.id limit 60) u), '[]'::jsonb));
 end $$;
 
 -- 6b) Sesiones activas de la cuenta
@@ -4463,7 +4470,7 @@ begin
       select c.ultimo, (case when c.a = v.id then c.fijada_a else c.fijada_b end) fij, jsonb_build_object(
         'id', c.id,
         'otro', jsonb_build_object('id', o.id, 'nombre', o.nombre, 'usuario', o.usuario, 'bot', o.es_bot, 'av', case when o.avatar is null then null else md5(o.avatar) end,
-                                   'estado', privado.chat_estado(o.id, v.id)),
+                                   'estado', privado.chat_estado(o.id, v.id), 'roles', privado.roles_chat(o.id)),
         'texto', (select left(m.texto, 80) from public.chat_mensajes m where m.conv = c.id and privado.chat_visible(m.id, v.id) order by m.id desc limit 1),
         'de_mi', (select m.de = v.id from public.chat_mensajes m where m.conv = c.id and privado.chat_visible(m.id, v.id) order by m.id desc limit 1),
         'en', (select m.creado from public.chat_mensajes m where m.conv = c.id and privado.chat_visible(m.id, v.id) order by m.id desc limit 1),
@@ -4504,7 +4511,7 @@ begin
   q := lower(btrim(regexp_replace(coalesce(p_q, ''), '[%_\\]', '', 'g')));
   if char_length(q) < 2 or char_length(q) > 30 then return jsonb_build_object('ok', true, 'usuarios', '[]'::jsonb); end if;
   return jsonb_build_object('ok', true, 'usuarios', coalesce((
-    select jsonb_agg(jsonb_build_object('id', t.id, 'nombre', t.nombre, 'usuario', t.usuario, 'av', t.av, 'puede', t.puede) order by t.nombre)
+    select jsonb_agg(jsonb_build_object('id', t.id, 'nombre', t.nombre, 'usuario', t.usuario, 'av', t.av, 'puede', t.puede, 'roles', privado.roles_chat(t.id)) order by t.nombre)
       from (select u.id, u.nombre, u.usuario, case when u.avatar is null then null else md5(u.avatar) end av, privado.puede_escribir(u.id, v.id) puede
               from public.usuarios u
              where u.id <> v.id and not u.suspendida and not u.es_bot and not privado.bloqueado_entre(u.id, v.id)
@@ -4537,7 +4544,7 @@ begin
   end if;
   return jsonb_build_object('ok', true,
     'otro', jsonb_build_object('id', o.id, 'nombre', o.nombre, 'usuario', o.usuario, 'av', case when o.avatar is null then null else md5(o.avatar) end,
-                               'estado', privado.chat_estado(o.id, v.id)),
+                               'estado', privado.chat_estado(o.id, v.id), 'roles', privado.roles_chat(o.id)),
     'puede', privado.puede_escribir(o.id, v.id),
     'visto', case when c.a = v.id then c.leido_b else c.leido_a end,
     'vacia', mx is null or mx <= bo,
@@ -4802,7 +4809,7 @@ begin
   if u.id is null or privado.bloqueado_entre(u.id, v.id) then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   return jsonb_build_object('ok', true, 'usuario', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', u.usuario, 'bot', u.es_bot,
     'av', case when u.avatar is null then null else md5(u.avatar) end, 'puede', privado.puede_escribir(u.id, v.id),
-    'estado', privado.chat_estado(u.id, v.id)));
+    'estado', privado.chat_estado(u.id, v.id), 'roles', privado.roles_chat(u.id)));
 end $$;
 
 -- Moderación (solo fundadores y @yauyo): todas las conversaciones y sus mensajes, sin marcarlos como leídos
