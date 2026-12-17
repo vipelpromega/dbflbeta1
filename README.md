@@ -259,3 +259,7 @@ No tiene contraseña válida (no se puede iniciar sesión con ella), no sale en 
 
 ## Roles en el chat
 En **Comunicación** se ve, junto al nombre de la otra persona (cabecera de la conversación, lista y búsqueda), el icono de su **rol de mayor prioridad**, pequeño y con el nombre del rol al pasar el cursor; en su perfil se ven todos. Las insignias de antigüedad no se muestran aquí. El servidor envía los roles en `chat_conversaciones`, `chat_mensajes`, `chat_usuario` y `chat_buscar` (`privado.roles_chat`).
+
+## Diseño moderno (prueba)
+`css/moderno.css` (se carga la última en cada página) rediseña la página sin tocar el resto de hojas: paleta «grafito y ultramar» (oscuro y claro), tipografía **Geist** (`fonts/geist-latin-wght-normal.woff2`, licencia OFL en `fonts/Geist-LICENSE.txt`; por eso la política de seguridad de cada `.html` incluye `font-src 'self'`), esquinas más redondeadas, líneas finas, campos con anillo de enfoque, botones planos y ventanas flotantes con fondo difuminado. El color de énfasis elegido por la persona y el contraste alto siguen mandando.
+**Para volver al diseño anterior:** la rama/commit `diseno-anterior` (`f94c5d3`) guarda la página tal como estaba; basta con quitar el enlace a `css/moderno.css` de los `.html` (o restaurar ese commit).
