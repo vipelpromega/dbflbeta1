@@ -353,8 +353,9 @@
     ph.hidden = true; abierto.hidden = false; raiz.classList.add("abierto");
     errEl.textContent = "";
     modAviso.hidden = !activa.mod;
-    form.hidden = !!activa.mod;
-    noPuede.hidden = !!activa.mod || activa.puede !== false;
+    form.hidden = !!activa.mod || !!(activa.otro && activa.otro.bot);   // al bot oficial no se le escribe
+    noPuede.textContent = activa.otro && activa.otro.bot ? tr("Este es el bot oficial de la página: solo puedes leer sus mensajes.") : tr("Esta persona ya no recibe mensajes tuyos. Puedes leer el historial.");
+    noPuede.hidden = !!activa.mod || (activa.puede !== false && !(activa.otro && activa.otro.bot));
     pintarCabecera();
     clearInterval(tChat); tChat = setInterval(function () { if (!document.hidden) refrescarChat(false); }, P_CHAT);
   }
@@ -381,7 +382,7 @@
     nombre.textContent = activa.otro.nombre;
     if (RE_ID.test(activa.otro.id)) nombre.href = "perfil.html?id=" + encodeURIComponent(activa.otro.id);
     sub.classList.toggle("escribiendo", !!activa.escribiendo);
-    sub.textContent = activa.escribiendo ? tr("escribiendo…") : "@" + activa.otro.usuario + (activa.otro.estado === "online" ? " · " + tr("En línea") : "");
+    sub.textContent = activa.otro.bot ? tr("Bot oficial · solo lectura") : activa.escribiendo ? tr("escribiendo…") : "@" + activa.otro.usuario + (activa.otro.estado === "online" ? " · " + tr("En línea") : "");
   }
   function refrescarChat(primera) {
     if (!activa || !activa.id || cargandoChat) return Promise.resolve();

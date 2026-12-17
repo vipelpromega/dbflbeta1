@@ -58,6 +58,17 @@ alter table public.usuarios add column if not exists suspendida    boolean not n
 alter table public.usuarios add column if not exists preferencias jsonb not null default '{}'::jsonb;
 alter table public.usuarios add column if not exists suspendida_en timestamptz;
 
+-- Bot oficial de la página: cuenta del sistema que solo ENVÍA avisos (estado de reportes, bienvenida…). No tiene contraseña válida,
+-- no se puede entrar con ella ni escribirle, no sale en listas ni búsquedas y el panel no puede tocarla.
+alter table public.usuarios add column if not exists es_bot boolean not null default false;
+insert into public.usuarios (usuario, nombre, rol, clave, es_bot)
+values ('bot', 'Bot oficial', 'miembro', '!sin-acceso', true)
+on conflict (usuario) do nothing;   -- (si alguien ya hubiera tomado «bot», no se toca su cuenta y simplemente no habrá bot)
+create or replace function privado.es_bot(p_id uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.usuarios where id = p_id and es_bot)
+$$;
+revoke all on function privado.es_bot(uuid) from public, anon, authenticated;
+
 create table if not exists public.codigos (
   hash              text primary key,           -- HMAC-SHA256 de la clave (para buscarla)
   cifrada           bytea not null,             -- la clave cifrada con AES-256 (la ve el panel con el ojo)
@@ -518,6 +529,7 @@ begin
   end;
 
   update public.codigos set usado_por = v_id where hash = v_hash;
+  perform privado.bot_decir(v_id, '¡Bienvenido/a! Soy el bot oficial de la página. Aquí te avisaré del estado de tus reportes y sugerencias. Por ahora solo puedes leer mis mensajes, no responderme.');
   perform privado.evento('cuenta_creada', jsonb_build_object('usuario', v_usuario));
   v_sesion := privado.nueva_sesion(v_id);
   perform privado.anotar(v_id, 'registro');
@@ -546,7 +558,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'espera', 'segundos', v_seg);
   end if;
 
-  select * into v_user from public.usuarios where usuario = v_u;
+  select * into v_user from public.usuarios where usuario = v_u and not es_bot;
 
   if v_user.id is null then
     -- cálculo ficticio para que tarde parecido y no delate si el usuario existe
@@ -1550,7 +1562,7 @@ begin
              privado.roles_de(u.id) as roles,
              (v_miembro and exists (select 1 from public.amistades a where a.usuario = v.id and a.amigo = u.id and a.mejor)) as mejor
         from public.usuarios u
-       where not u.suspendida and not (v_miembro and privado.bloqueado_entre(v.id, u.id))
+       where not u.suspendida and not u.es_bot and not (v_miembro and privado.bloqueado_entre(v.id, u.id))
        order by coalesce(privado.en_linea(u.visto, u.saliendo, u.estado_manual)
                  and privado.ve_estado(u.id, u.visibilidades, u.visible_invitados, v.id, v_miembro), false) desc,
                 lower(u.nombre), u.id
@@ -1813,6 +1825,7 @@ declare
   v       public.codigos;
   u       public.usuarios;
 begin
+  if privado.es_bot(p_id) then return jsonb_build_object('ok', false, 'error', 'cuenta_bot'); end if;
   if v_admin is null then
     return jsonb_build_object('ok', false, 'error', 'no_autorizado');
   end if;
@@ -1851,6 +1864,7 @@ declare
   v_n     int := 0;
   v_err   jsonb;
 begin
+  if privado.es_bot(p_id) then return jsonb_build_object('ok', false, 'error', 'cuenta_bot'); end if;
   if v_admin is null then
     return jsonb_build_object('ok', false, 'error', 'no_autorizado');
   end if;
@@ -1999,6 +2013,7 @@ declare
   v_user  text;
   v_nom   text;
 begin
+  if privado.es_bot(p_id) then return jsonb_build_object('ok', false, 'error', 'cuenta_bot'); end if;
   if v_admin is null then
     return jsonb_build_object('ok', false, 'error', 'no_autorizado');
   end if;
@@ -2702,6 +2717,7 @@ declare
   v_err   jsonb;
   r public.solicitudes;
 begin
+  if privado.es_bot(p_id) then return jsonb_build_object('ok', false, 'error', 'cuenta_bot'); end if;
   if v_admin is null then
     return jsonb_build_object('ok', false, 'error', 'no_autorizado');
   end if;
@@ -4343,7 +4359,7 @@ create or replace function privado.puede_escribir(p_dest uuid, p_de uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select p_dest is not null and p_de is not null and p_dest <> p_de
      and exists (select 1 from public.usuarios u
-                  where u.id = p_dest and not u.suspendida
+                  where u.id = p_dest and not u.suspendida and not u.es_bot
                     and privado.ve_seguim(u.id, u.visibilidades_mensajes, p_de))
      and not privado.bloqueado_entre(p_dest, p_de)
 $$;
@@ -4429,7 +4445,7 @@ begin
     select jsonb_agg(x.j order by x.fij desc, x.ultimo desc) from (
       select c.ultimo, (case when c.a = v.id then c.fijada_a else c.fijada_b end) fij, jsonb_build_object(
         'id', c.id,
-        'otro', jsonb_build_object('id', o.id, 'nombre', o.nombre, 'usuario', o.usuario, 'av', case when o.avatar is null then null else md5(o.avatar) end,
+        'otro', jsonb_build_object('id', o.id, 'nombre', o.nombre, 'usuario', o.usuario, 'bot', o.es_bot, 'av', case when o.avatar is null then null else md5(o.avatar) end,
                                    'estado', privado.chat_estado(o.id, v.id)),
         'texto', (select left(m.texto, 80) from public.chat_mensajes m where m.conv = c.id and privado.chat_visible(m.id, v.id) order by m.id desc limit 1),
         'de_mi', (select m.de = v.id from public.chat_mensajes m where m.conv = c.id and privado.chat_visible(m.id, v.id) order by m.id desc limit 1),
@@ -4474,7 +4490,7 @@ begin
     select jsonb_agg(jsonb_build_object('id', t.id, 'nombre', t.nombre, 'usuario', t.usuario, 'av', t.av, 'puede', t.puede) order by t.nombre)
       from (select u.id, u.nombre, u.usuario, case when u.avatar is null then null else md5(u.avatar) end av, privado.puede_escribir(u.id, v.id) puede
               from public.usuarios u
-             where u.id <> v.id and not u.suspendida and not privado.bloqueado_entre(u.id, v.id)
+             where u.id <> v.id and not u.suspendida and not u.es_bot and not privado.bloqueado_entre(u.id, v.id)
                and (lower(u.usuario) like q || '%' or lower(u.nombre) like '%' || q || '%')
              order by (lower(u.usuario) = q) desc, u.nombre limit 8) t), '[]'::jsonb));
 end $$;
@@ -4575,6 +4591,27 @@ end $$;
 -- Enviar un mensaje a otra cuenta (crea la conversación si no existe); p_responde = id del mensaje al que responde
 drop function if exists public.chat_enviar(text, uuid, text);
 drop function if exists public.chat_enviar(text, uuid, text, bigint, boolean);
+-- El bot escribe a una persona (crea la conversación si hace falta). Solo lo llaman otras funciones del servidor.
+create or replace function privado.bot_decir(p_usuario uuid, p_texto text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_bot uuid; x uuid; y uuid; c public.conversaciones; n bigint;
+begin
+  select id into v_bot from public.usuarios where es_bot limit 1;
+  if v_bot is null or p_usuario is null or p_usuario = v_bot then return; end if;
+  if not exists (select 1 from public.usuarios where id = p_usuario and not suspendida and not es_bot) then return; end if;
+  x := least(v_bot, p_usuario); y := greatest(v_bot, p_usuario);
+  insert into public.conversaciones (a, b, inicia) values (x, y, v_bot) on conflict (a, b) do nothing;
+  select * into c from public.conversaciones where a = x and b = y;
+  insert into public.chat_mensajes (conv, de, texto) values (c.id, v_bot, left(btrim(p_texto), 1000)) returning id into n;
+  update public.conversaciones set ultimo = now(),
+         leido_a = case when a = v_bot then n else leido_a end,
+         leido_b = case when b = v_bot then n else leido_b end,
+         archivada_a = false, archivada_b = false
+   where id = c.id;
+  delete from public.chat_mensajes where id in (select id from public.chat_mensajes where conv = c.id order by id desc offset 1000);
+end $$;
+revoke all on function privado.bot_decir(uuid, text) from public, anon, authenticated;
+
 create or replace function public.chat_enviar(p_token text, p_dest uuid, p_texto text, p_responde bigint default null, p_reenviado boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; t text; c public.conversaciones; n bigint; x uuid; y uuid;
@@ -4746,7 +4783,7 @@ begin
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   select * into u from public.usuarios where id = p_id and not suspendida and id <> v.id;
   if u.id is null or privado.bloqueado_entre(u.id, v.id) then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
-  return jsonb_build_object('ok', true, 'usuario', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', u.usuario,
+  return jsonb_build_object('ok', true, 'usuario', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', u.usuario, 'bot', u.es_bot,
     'av', case when u.avatar is null then null else md5(u.avatar) end, 'puede', privado.puede_escribir(u.id, v.id),
     'estado', privado.chat_estado(u.id, v.id)));
 end $$;
@@ -5012,6 +5049,9 @@ begin
   end if;
   insert into public.comentarios (usuario, tipo, titulo, texto, imagenes, publica)
     values (v.id, p_tipo, ti, tx, coalesce(p_imagenes, '[]'::jsonb), p_tipo = 'sugerencia' and not coalesce(p_privado, true));
+  perform privado.bot_decir(v.id, case when p_tipo = 'error' then 'Recibimos tu reporte «' || ti || '». Te avisaré aquí cuando cambie de estado.'
+    when not coalesce(p_privado, true) then 'Recibimos tu sugerencia «' || ti || '». Ya aparece en la lista pública, donde los demás pueden votarla. Te avisaré aquí cuando cambie de estado.'
+    else 'Recibimos tu sugerencia «' || ti || '». Solo la verán los administradores. Te avisaré aquí cuando cambie de estado.' end);
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -5050,14 +5090,22 @@ end $$;
 
 create or replace function public.marcar_comentario(p_token text, p_id uuid, p_estado text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v public.usuarios;
+declare v public.usuarios; c public.comentarios; q text;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   if not privado.puede_panel(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
   if p_estado is null or p_estado not in ('nuevo', 'visto', 'resuelto') then return jsonb_build_object('ok', false, 'error', 'estado'); end if;
+  select * into c from public.comentarios where id = p_id;
+  if c.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   update public.comentarios set estado = p_estado where id = p_id;
-  if not found then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  -- el bot avisa a quien lo envió cuando cambia a «en revisión» (visto) o «resuelto»
+  if c.estado is distinct from p_estado and p_estado <> 'nuevo' then
+    q := case when c.tipo = 'error' then 'reporte' else 'sugerencia' end;
+    perform privado.bot_decir(c.usuario, case when p_estado = 'visto'
+      then 'Tu ' || q || ' «' || c.titulo || '» está en revisión.'
+      else 'Tu ' || q || ' «' || c.titulo || '» ya fue resuelta. ¡Gracias por ayudarnos a mejorar!' end);
+  end if;
   return jsonb_build_object('ok', true);
 end $$;
 

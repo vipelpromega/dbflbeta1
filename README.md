@@ -247,3 +247,11 @@ Al **enviar una sugerencia** hay una casilla **Privado** (desmarcada por defecto
 ## Versión y aviso de beta
 - Abajo a la derecha de todas las páginas hay un texto gris pequeño con la **versión** (`VERSION = "beta"` al inicio de `js/beta.js`; cámbialo cuando salga la versión estable).
 - Al entrar, una tarjeta flotante con icono de advertencia explica que la página acaba de salir y está en fase beta. Sale **una vez por visita** (por pestaña, `sessionStorage`); con la casilla **«No mostrar otra vez»** se desactiva en ese dispositivo (`localStorage`, clave `beta-aviso-oculto`). No aparece en `moderacion.html` ni `temporizador.html`.
+
+## Bot oficial
+Cuenta del sistema `@bot` («Bot oficial») que **solo envía mensajes**: aparece en Comunicación como una conversación de solo lectura (sin caja para escribir; nadie puede escribirle). Avisa automáticamente:
+- al crear tu cuenta (bienvenida);
+- al recibir tu reporte o sugerencia del Buzón (y si la sugerencia es pública o solo para administradores);
+- cuando un administrador cambia su estado en el Panel → Buzón: «Visto» = **«está en revisión»** y «Resuelto» = **«ya fue resuelta»** (volver a «Nuevo» no avisa, ni repetir el mismo estado).
+
+No tiene contraseña válida (no se puede iniciar sesión con ella), no sale en la lista de usuarios ni en las búsquedas, y el panel de administración rechaza modificarla (restablecer clave, suspender, eliminar, roles). Se crea sola al ejecutar `supabase/schema.sql`; si el nombre de usuario `bot` ya lo tuviera alguien, no se toca esa cuenta y no habrá bot. Funciones: `privado.bot_decir(usuario, texto)`, `privado.es_bot(id)`.
