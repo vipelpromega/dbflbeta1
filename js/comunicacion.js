@@ -384,14 +384,14 @@
     pintarAvatar(av, activa.otro);
     wrap.classList.toggle("en-linea", activa.otro.estado === "online");
     nombre.textContent = activa.otro.nombre;
-    // Roles de la otra persona (como en su perfil): todos los iconos junto al nombre, con su nombre al pasar el cursor
+    // Rol de mayor prioridad de la otra persona junto al nombre (con su nombre al pasar el cursor)
     var rolesEl = document.getElementById("chat-cab-roles");
     if (!rolesEl) {
       var linea = el("span", "chat-cab-linea"); nombre.parentNode.insertBefore(linea, nombre); linea.appendChild(nombre);
       rolesEl = el("span", "chat-cab-roles"); rolesEl.id = "chat-cab-roles"; linea.appendChild(rolesEl);
     }
     rolesEl.textContent = "";
-    if (A.rolesDe && A.iconoDeRol) A.rolesDe(activa.otro).filter(function (x) { return !x.insignia; }).forEach(function (x) { rolesEl.appendChild(A.iconoDeRol(x)); });
+    var irh = A.iconoRol && A.iconoRol(activa.otro); if (irh) rolesEl.appendChild(irh);   // solo el de mayor prioridad, como junto al nombre en el resto de la página
     if (RE_ID.test(activa.otro.id)) nombre.href = "perfil.html?id=" + encodeURIComponent(activa.otro.id);
     sub.classList.toggle("escribiendo", !!activa.escribiendo);
     sub.textContent = activa.otro.bot ? tr("Bot oficial · solo lectura") : activa.escribiendo ? tr("escribiendo…") : "@" + activa.otro.usuario + (activa.otro.estado === "online" ? " · " + tr("En línea") : "");
