@@ -9,6 +9,8 @@
   var arroba = null; // perfil.html?@usuario
   try {
     var qs = location.search.replace(/^\?/, "");
+    var rm = location.pathname.match(/\/@([A-Za-z0-9._-]+)\/?$/);   // /@usuario: reescritura de Cloudflare Pages (_redirects) o ya limpiada por la página
+    if (rm) qs = "@" + rm[1];
     if (qs.charAt(0) === "@") { var h = decodeURIComponent(qs.slice(1).split("&")[0]).toLowerCase(); if (/^[a-z0-9._-]{3,20}$/.test(h)) arroba = h; }
     else { var q = new URLSearchParams(location.search).get("id"); if (q && /^[0-9a-f-]{36}$/i.test(q)) id = q.toLowerCase(); }
   } catch (e) { /* nada */ }
@@ -361,8 +363,8 @@
         return;
       }
       miembro = r.miembro; pintar(r);
-      // Un enlace antiguo (con id) se deja con el @ en la barra de direcciones
-      try { if (id && r.perfil && r.perfil.usuario && !arroba) history.replaceState(null, "", "perfil.html?@" + r.perfil.usuario); } catch (e) { /* nada */ }
+      // La barra de direcciones queda limpia: .../@usuario (GitHub Pages lo atiende con 404.html → perfil.html?@usuario)
+      try { if ((id || arroba) && r.perfil && r.perfil.usuario) history.replaceState(null, "", location.pathname.replace(/[^\/]*$/, "") + "@" + r.perfil.usuario); } catch (e) { /* nada */ }
     });
   }
   // Cada 2 s solo se consulta el estado (ligero); si la persona deja de ser visible se vuelve a cargar todo

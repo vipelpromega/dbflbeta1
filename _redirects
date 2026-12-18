@@ -1,0 +1,2 @@
+# Cloudflare Pages: /@usuario muestra el perfil de ese usuario sin cambiar la dirección (reescritura 200)
+/@*  /perfil.html  200
