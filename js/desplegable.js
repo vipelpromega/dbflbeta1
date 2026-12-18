@@ -6,6 +6,17 @@
   var abierta = null; // { cerrar }
   var descriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
 
+  // Escribe el texto de una opción y, si tiene data-etiqueta, una insignia al lado (p. ej. «Experimental»)
+  function poner(el, o) {
+    el.textContent = o ? o.textContent : "";
+    var e = o && o.getAttribute("data-etiqueta");
+    if (e) {
+      var b = document.createElement("span"); b.className = "desplegable-etiqueta";
+      b.textContent = window.I18n && window.I18n.t ? window.I18n.t(e) : e;
+      el.appendChild(b);
+    }
+  }
+
   function mejorar(caja) {
     var sel = caja.querySelector("select");
     if (!sel || caja.classList.contains("desplegable-lista")) return;
@@ -24,7 +35,7 @@
 
     function sincronizar() {
       var o = sel.options[sel.selectedIndex];
-      texto.textContent = o ? o.textContent : "";
+      poner(texto, o);
     }
     // Si otro código cambia sel.value, el botón se actualiza solo
     Object.defineProperty(sel, "value", {
@@ -74,7 +85,7 @@
         li.className = "desplegable-op"; li.setAttribute("role", "option"); li.id = (sel.id || "dsp") + "-op" + i;
         li.setAttribute("aria-selected", String(o.selected));
         if (o.selected) li.classList.add("elegida");
-        li.textContent = o.textContent;
+        poner(li, o);
         li.addEventListener("pointerdown", function (e) { e.preventDefault(); });
         li.addEventListener("click", function () { elegir(i); });
         li.addEventListener("pointermove", function () { if (activa !== i) marcar(i, false); });

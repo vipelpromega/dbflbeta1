@@ -318,3 +318,11 @@
 .banner-colores [hidden] { display: none; }
 .banner-ang { display: flex; flex-direction: column; gap: 4px; }
 .banner-botones .btn.activo { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* Insignia junto al nombre de una opción (data-etiqueta): p. ej. «Experimental» */
+.desplegable-etiqueta {
+  display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 7px; vertical-align: 1px;
+  font-size: 11px; font-weight: 700; line-height: 1.5; letter-spacing: .02em; color: #fff;
+  background: linear-gradient(135deg, #0e8fb0, #12b0c9); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 1px 3px rgba(8,120,150,.35);
+  text-shadow: 0 1px 1px rgba(0,60,80,.35);
+}

@@ -75,7 +75,7 @@
     "Segundo color": "Second color", "Dirección": "Direction", "Restablecer": "Reset", "Predeterminado": "Default",
     "Azul": "Blue", "Violeta": "Violet", "Rosa": "Pink", "Rojo": "Red", "Naranja": "Orange", "Verde": "Green", "Turquesa": "Teal", "Dorado": "Gold",
     "Océano": "Ocean", "Atardecer": "Sunset", "Aurora": "Aurora", "Neón": "Neon", "Fuego": "Fire", "Bosque": "Forest", "Caramelo": "Candy",
-    "Diseño": "Design", "Elige cómo se ve la página. Solo en este dispositivo": "Choose how the page looks. This device only", "Clásico": "Classic", "Moderno (Experimental)": "Modern (Experimental)",
+    "Diseño": "Design", "Elige cómo se ve la página. Solo en este dispositivo": "Choose how the page looks. This device only", "Clásico": "Classic", "Moderno": "Modern", "Experimental": "Experimental",
     "Idioma": "Language", "Elige el idioma de la página": "Choose the page language", "Español": "Español", "English": "English",
     "Sesión": "Session", "Cambiar": "Change", "Guardar": "Save", "Nombre actualizado.": "Name updated.", "Foto actualizada.": "Photo updated.",
     "Se usará la letra de tu usuario.": "Your username's letter will be used.",
