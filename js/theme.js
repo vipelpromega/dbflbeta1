@@ -162,7 +162,33 @@
     }
     return !!l;
   }
-  function setDiseno(v) { if (v !== "clasico" && v !== "moderno") return; guardar("diseno", v === "moderno" ? "moderno" : null); aplicarDiseno(true); try { window.dispatchEvent(new Event("diseno-cambio")); } catch (e) { /* nada */ } }
+  // Al cambiar de diseño se muestra la pantalla de carga (fondo desenfocado) mientras se aplican los estilos, para que el cambio no sea brusco
+  function setDiseno(v) {
+    if (v !== "clasico" && v !== "moderno") return;
+    if (v === leerDiseno()) return;
+    var capa = null;
+    if (document.body) {
+      capa = document.createElement("div"); capa.className = "pantalla-carga";
+      capa.setAttribute("role", "status"); capa.setAttribute("aria-live", "polite"); capa.setAttribute("aria-label", "Cargando");
+      var rueda = document.createElement("div"); rueda.className = "pantalla-carga-rueda"; capa.appendChild(rueda);
+      document.body.appendChild(capa);
+      void capa.offsetWidth; // la capa ya está pintada antes de tocar los estilos
+    }
+    guardar("diseno", v === "moderno" ? "moderno" : null);
+    var fin = function () {
+      aplicarDiseno(true);
+      try { window.dispatchEvent(new Event("diseno-cambio")); } catch (e) { /* nada */ }
+      if (!capa) return;
+      var listo = function () {
+        capa.classList.add("fuera");
+        setTimeout(function () { if (capa.parentNode) capa.parentNode.removeChild(capa); }, 500);
+      };
+      // tiempo para que el navegador recalcule y pinte el diseño nuevo (y las fuentes) antes de descubrir la página
+      var f = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+      setTimeout(function () { f.then(function () { requestAnimationFrame(function () { setTimeout(listo, 250); }); }, listo); }, 350);
+    };
+    if (capa) requestAnimationFrame(function () { requestAnimationFrame(fin); }); else fin();
+  }
   // este script va en <head>, antes de las hojas de estilo: se vigila la llegada del <link> para apagarlo antes de pintar si hace falta
   if (!aplicarDiseno() && window.MutationObserver) {
     var vig = new MutationObserver(function () { if (aplicarDiseno()) vig.disconnect(); });
