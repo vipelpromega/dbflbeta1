@@ -427,6 +427,14 @@
     if (!s) return Promise.resolve({ ok: false, error: "sin_sesion" });
     return rpc("desconectando", { p_token: s.token }, { keepalive: true });
   }
+  // Enlace a un perfil: perfil.html?@usuario (si no se conoce el @, el id de siempre)
+  function urlPerfil(u) {
+    if (u && typeof u.usuario === "string" && /^[a-z0-9._-]{3,20}$/.test(u.usuario)) return "perfil.html?@" + u.usuario;
+    return "perfil.html?id=" + encodeURIComponent(u && u.id);
+  }
+  function idDeUsuario(usuario) {
+    return rpc("id_de_usuario", { p_usuario: usuario }).then(function (r) { return r && r.ok && r.id ? r.id : null; });
+  }
   function perfilUsuario(id) {
     var s = leerSesion();
     return rpc("perfil_usuario", { p_token: s ? s.token : null, p_id: id || null }).then(function (r) {
@@ -900,7 +908,7 @@
   window.Auth = {
     latido: latido,
     desconectando: desconectando,
-    perfilUsuario: perfilUsuario,
+    perfilUsuario: perfilUsuario, urlPerfil: urlPerfil, idDeUsuario: idDeUsuario,
     seguir: seguir,
     amistad: amistad,
     notificacionesCantidad: notificacionesCantidad,
@@ -1489,11 +1497,11 @@
     function fila(it) {
       if (it.tipo === "dispositivo") return filaDispositivo(it);
       var tipo = it.tipo;
-      var av = el("a", { class: "notif-av", href: "perfil.html?id=" + encodeURIComponent(it.id), "aria-hidden": "true", tabindex: "-1" });
+      var av = el("a", { class: "notif-av", href: urlPerfil(it), "aria-hidden": "true", tabindex: "-1" });
       var a = el("span", {});
       rellenarAvatar(a, { usuario: it.usuario || it.nombre, avatar: typeof it.avatar === "string" && RE_AVATAR.test(it.avatar) ? it.avatar : null }, false);
       av.appendChild(a);
-      var nombre = el("a", { class: "notif-nombre", href: "perfil.html?id=" + encodeURIComponent(it.id) }, String(it.nombre));
+      var nombre = el("a", { class: "notif-nombre", href: urlPerfil(it) }, String(it.nombre));
       var insig = iconoRol(it) || document.createTextNode("");
       var txt = el("span", { class: "notif-txt" }, textoDe(it));
       var botones = el("div", { class: "notif-botones" });
@@ -1520,7 +1528,7 @@
         ok.addEventListener("click", function () { descartarAvisoAnuncio(it.ref).then(function () { location.href = "anuncios.html"; }); });
         no.addEventListener("click", function () { resolver(function () { return descartarAvisoAnuncio(it.ref); }); });
       } else if (tipo === "seguidor") {
-        ok.addEventListener("click", function () { descartarNotificacion(it.id).then(function () { location.href = "perfil.html?id=" + encodeURIComponent(it.id); }); });
+        ok.addEventListener("click", function () { descartarNotificacion(it.id).then(function () { location.href = urlPerfil(it); }); });
         no.addEventListener("click", function () { resolver(function () { return descartarNotificacion(it.id); }); });
       } else {
         ok.addEventListener("click", function () { resolver(function () { return amistad(it.id, tipo === "mejor" ? "aceptar_mejor" : "aceptar"); }); });

@@ -183,7 +183,7 @@
         var sub = document.createElement("span"); sub.className = "u-estado";
         datos.appendChild(nom); datos.appendChild(sub);
         // Cada usuario es un enlace a la página de su cuenta
-        var enlace = document.createElement("a"); enlace.className = "u-enlace"; enlace.href = "perfil.html?id=" + encodeURIComponent(u.id);
+        var enlace = document.createElement("a"); enlace.className = "u-enlace"; enlace.href = window.Auth.urlPerfil(u);
         enlace.setAttribute("aria-label", t("Ver perfil de") + " " + u.nombre);
         enlace.appendChild(caja); enlace.appendChild(datos);
         li.appendChild(enlace); li.dataset.nombre = (u.nombre || "").toLowerCase();

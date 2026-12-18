@@ -25,7 +25,7 @@
     av.setAttribute("aria-hidden", "true");
     var quien = el("div", "msg-quien");
     var nombre = el(de.id && /^[0-9a-f-]{36}$/i.test(de.id) ? "a" : "div", "msg-nombre");
-    if (nombre.tagName === "A") nombre.href = "perfil.html?id=" + encodeURIComponent(de.id);
+    if (nombre.tagName === "A") nombre.href = A.urlPerfil(de);
     nombre.appendChild(el("span", "msg-n", de.nombre || ""));
     try { var ir = A.iconoRol ? A.iconoRol(de) : null; if (ir) nombre.appendChild(ir); } catch (e) { /* sin icono */ }
     quien.appendChild(nombre);

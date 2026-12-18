@@ -5353,4 +5353,13 @@ grant execute on function public.guardar_visibilidad_mensajes(text, text[]), pub
   public.chat_borrar_varios(text, bigint[]), public.chat_reportar(text, bigint, text, text), public.chat_mod_reportes(text), public.chat_mod_resolver(text, bigint, boolean) to anon, authenticated;
 
 -- Recarga la caché de esquema de la API para que las funciones nuevas estén disponibles al instante
+-- Resuelve el @usuario de un perfil a su id (los enlaces de perfil usan perfil.html?@usuario)
+create or replace function public.id_de_usuario(p_usuario text)
+returns jsonb language sql security definer set search_path = '' as $$
+  select coalesce((select jsonb_build_object('ok', true, 'id', id) from public.usuarios where usuario = lower(coalesce(p_usuario, '')) limit 1),
+                  jsonb_build_object('ok', false, 'error', 'no_existe'));
+$$;
+revoke all on function public.id_de_usuario(text) from public, anon, authenticated;
+grant execute on function public.id_de_usuario(text) to anon, authenticated;
+
 notify pgrst, 'reload schema';

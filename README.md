@@ -273,3 +273,6 @@ En **Configuración → Apariencia → Diseño** se elige entre *Clásico* y *Mo
 
 ### Enlaces en el chat
 Las direcciones `http(s)://` de los mensajes se ven como enlaces; al pulsarlas aparece una tarjeta «Vas a salir de la página» con el dominio, y solo se abren (en pestaña nueva, `noopener noreferrer`) si el usuario confirma. Código: `conEnlaces` / `confirmarEnlace` en `js/comunicacion.js`.
+
+### Enlaces de perfil con @
+Los perfiles se enlazan como `perfil.html?@usuario` (antes `perfil.html?id=<uuid>`). Los enlaces antiguos con `id` siguen funcionando y se reescriben solos al `@`. Para resolver el nombre hay una función nueva, `id_de_usuario`: **vuelve a ejecutar `supabase/schema.sql`**. Código: `Auth.urlPerfil` / `Auth.idDeUsuario` en `js/auth.js`.

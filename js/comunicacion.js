@@ -423,7 +423,7 @@
     }
     rolesEl.textContent = "";
     var irh = A.iconoRol && A.iconoRol(activa.otro); if (irh) rolesEl.appendChild(irh);   // solo el de mayor prioridad, como junto al nombre en el resto de la página
-    if (RE_ID.test(activa.otro.id)) nombre.href = "perfil.html?id=" + encodeURIComponent(activa.otro.id);
+    if (RE_ID.test(activa.otro.id)) nombre.href = A.urlPerfil(activa.otro);
     sub.classList.toggle("escribiendo", !!activa.escribiendo);
     sub.textContent = activa.otro.bot ? tr("Bot oficial · solo lectura") : activa.escribiendo ? tr("escribiendo…") : "@" + activa.otro.usuario + (activa.otro.estado === "online" ? " · " + tr("En línea") : "");
   }

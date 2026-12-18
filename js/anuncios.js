@@ -24,7 +24,7 @@
       try { A.rellenarAvatar(av, { id: de.id, usuario: de.usuario || de.nombre, avatar: typeof de.avatar === "string" && RE_AVATAR.test(de.avatar) ? de.avatar : null }, true); } catch (e) { av.textContent = String(de.nombre || "?").charAt(0).toUpperCase(); }
       var quien = el("div", "anuncio-quien");
       var nombre = el(de.id && /^[0-9a-f-]{36}$/i.test(de.id) ? "a" : "div", "anuncio-nombre");
-      if (nombre.tagName === "A") nombre.href = "perfil.html?id=" + encodeURIComponent(de.id);
+      if (nombre.tagName === "A") nombre.href = A.urlPerfil(de);
       nombre.appendChild(el("span", "anuncio-n", de.nombre || ""));
       try { var ir = A.iconoRol(de); if (ir) nombre.appendChild(ir); } catch (e) { /* sin icono */ }
       quien.append(nombre, el("span", "anuncio-fecha", fecha(a.creado)));

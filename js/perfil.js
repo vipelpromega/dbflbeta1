@@ -6,7 +6,12 @@
   var A = window.Auth;
   if (!A) return;
   var id = null;
-  try { var q = new URLSearchParams(location.search).get("id"); if (q && /^[0-9a-f-]{36}$/i.test(q)) id = q.toLowerCase(); } catch (e) { /* nada */ }
+  var arroba = null; // perfil.html?@usuario
+  try {
+    var qs = location.search.replace(/^\?/, "");
+    if (qs.charAt(0) === "@") { var h = decodeURIComponent(qs.slice(1).split("&")[0]).toLowerCase(); if (/^[a-z0-9._-]{3,20}$/.test(h)) arroba = h; }
+    else { var q = new URLSearchParams(location.search).get("id"); if (q && /^[0-9a-f-]{36}$/i.test(q)) id = q.toLowerCase(); }
+  } catch (e) { /* nada */ }
 
   function mostrarMsg(txt) { var m = $("perfil-msg"); m.textContent = txt; m.hidden = !txt; }
   function pintarAvatar(a, p) {
@@ -265,7 +270,7 @@
       vacio.hidden = true;
       r.usuarios.forEach(function (u) {
         var li = document.createElement("li");
-        var a = document.createElement("a"); a.className = "seg-fila"; a.href = "perfil.html?id=" + encodeURIComponent(u.id);
+        var a = document.createElement("a"); a.className = "seg-fila"; a.href = A.urlPerfil(u);
         var av = document.createElement("span"); av.className = "u-avatar seg-avatar"; av.setAttribute("aria-hidden", "true"); pintarAvatar(av, u);
         var tx = document.createElement("span"); tx.className = "seg-texto";
         var n = document.createElement("span"); n.className = "seg-nombre"; n.textContent = u.nombre; var ir2 = A.iconoRol && A.iconoRol(u); if (ir2) n.appendChild(ir2); if (u.mejor && A.iconoMejor) n.appendChild(A.iconoMejor());
@@ -347,7 +352,8 @@
     return tj;
   }
   function cargar() {
-    return A.perfilUsuario(id).then(function (r) {
+    var antes = arroba && !id ? A.idDeUsuario(arroba).then(function (x) { if (x) id = x; else id = "00000000-0000-0000-0000-000000000000"; }) : Promise.resolve();
+    return antes.then(function () { return A.perfilUsuario(id); }).then(function (r) {
       if (!r.ok) {
         $("perfil-banner").hidden = true; bannerActual = ""; $("perfil-enlaces").hidden = true; $("perfil-bloquear").hidden = true; $("perfil-reportar").hidden = true;
         $("perfil-cab").hidden = true; $("perfil-extra").hidden = true; $("perfil-editar").hidden = true; $("perfil-seguir").hidden = true; $("perfil-mensaje").hidden = true; $("perfil-amigo").hidden = true; $("perfil-mejor").hidden = true; $("perfil-rechazar").hidden = true; $("perfil-rechazar-mejor").hidden = true;
@@ -355,6 +361,8 @@
         return;
       }
       miembro = r.miembro; pintar(r);
+      // Un enlace antiguo (con id) se deja con el @ en la barra de direcciones
+      try { if (id && r.perfil && r.perfil.usuario && !arroba) history.replaceState(null, "", "perfil.html?@" + r.perfil.usuario); } catch (e) { /* nada */ }
     });
   }
   // Cada 2 s solo se consulta el estado (ligero); si la persona deja de ser visible se vuelve a cargar todo
