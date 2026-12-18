@@ -147,9 +147,9 @@
   function setContraste(on) { guardar("contraste", on ? "alto" : null); cambioAcc(); }
   function setMovimiento(on) { guardar("movimiento", on ? "reducido" : null); cambioAcc(); }
 
-  /* ---------- Diseño: moderno (por defecto, experimental) o clásico. Se guarda en este dispositivo. ---------- */
-  // css/moderno.css va enlazado en cada página; aquí solo se activa o desactiva (sin recargar).
-  function leerDiseno() { return leer("diseno", ["clasico", "moderno"], "moderno"); }
+  /* ---------- Diseño: clásico (por defecto) o moderno (experimental). Se guarda en este dispositivo. ---------- */
+  // Por defecto: clásico. css/moderno.css va enlazado en cada página; aquí solo se activa o desactiva (sin recargar).
+  function leerDiseno() { return leer("diseno", ["clasico", "moderno"], "clasico"); }
   function aplicarDiseno(crear) {
     var d = leerDiseno();
     root.setAttribute("data-diseno", d);
@@ -162,7 +162,7 @@
     }
     return !!l;
   }
-  function setDiseno(v) { if (v !== "clasico" && v !== "moderno") return; guardar("diseno", v === "clasico" ? "clasico" : null); aplicarDiseno(true); try { window.dispatchEvent(new Event("diseno-cambio")); } catch (e) { /* nada */ } }
+  function setDiseno(v) { if (v !== "clasico" && v !== "moderno") return; guardar("diseno", v === "moderno" ? "moderno" : null); aplicarDiseno(true); try { window.dispatchEvent(new Event("diseno-cambio")); } catch (e) { /* nada */ } }
   // este script va en <head>, antes de las hojas de estilo: se vigila la llegada del <link> para apagarlo antes de pintar si hace falta
   if (!aplicarDiseno() && window.MutationObserver) {
     var vig = new MutationObserver(function () { if (aplicarDiseno()) vig.disconnect(); });

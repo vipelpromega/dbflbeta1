@@ -266,7 +266,7 @@ En **Comunicación** se ve, junto al nombre de la otra persona (cabecera de la c
 
 
 ### Cambiar de diseño
-En **Configuración → Apariencia → Diseño** se elige entre *Clásico* y *Moderno (Experimental)*. Se guarda en este dispositivo (`localStorage` `diseno`); `js/theme.js` activa o desactiva `css/moderno.css` al instante. Por defecto: Moderno.
+En **Configuración → Apariencia → Diseño** se elige entre *Clásico* y *Moderno (Experimental)*. Se guarda en este dispositivo (`localStorage` `diseno`); `js/theme.js` activa o desactiva `css/moderno.css` al instante. Por defecto: Clásico.
 
 ### Pantalla de carga
 `js/theme.js` muestra al abrir cada página una capa con fondo desenfocado y un indicador (`css/carga.css`) hasta que termina de cargar (máx. 5 s). Respeta «reducir movimiento».
