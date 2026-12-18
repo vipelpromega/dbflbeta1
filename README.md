@@ -270,3 +270,6 @@ En **Configuración → Apariencia → Diseño** se elige entre *Clásico* y *Mo
 
 ### Pantalla de carga
 `js/theme.js` muestra al abrir cada página una capa con fondo desenfocado y un indicador (`css/carga.css`) hasta que termina de cargar (máx. 5 s). Respeta «reducir movimiento».
+
+### Enlaces en el chat
+Las direcciones `http(s)://` de los mensajes se ven como enlaces; al pulsarlas aparece una tarjeta «Vas a salir de la página» con el dominio, y solo se abren (en pestaña nueva, `noopener noreferrer`) si el usuario confirma. Código: `conEnlaces` / `confirmarEnlace` en `js/comunicacion.js`.

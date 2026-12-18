@@ -75,6 +75,7 @@
     "Segundo color": "Second color", "Dirección": "Direction", "Restablecer": "Reset", "Predeterminado": "Default",
     "Azul": "Blue", "Violeta": "Violet", "Rosa": "Pink", "Rojo": "Red", "Naranja": "Orange", "Verde": "Green", "Turquesa": "Teal", "Dorado": "Gold",
     "Océano": "Ocean", "Atardecer": "Sunset", "Aurora": "Aurora", "Neón": "Neon", "Fuego": "Fire", "Bosque": "Forest", "Caramelo": "Candy",
+    "Vas a salir de la página. Abre enlaces solo si confías en quien los envió.": "You are leaving the page. Only open links you trust the sender of.", "Abrir enlace": "Open link", "Enlace externo": "External link",
     "Diseño": "Design", "Elige cómo se ve la página. Solo en este dispositivo": "Choose how the page looks. This device only", "Clásico": "Classic", "Moderno": "Modern", "Experimental": "Experimental",
     "Idioma": "Language", "Elige el idioma de la página": "Choose the page language", "Español": "Español", "English": "English",
     "Sesión": "Session", "Cambiar": "Change", "Guardar": "Save", "Nombre actualizado.": "Name updated.", "Foto actualizada.": "Photo updated.",

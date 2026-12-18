@@ -7,6 +7,37 @@
   var tr = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
+
+  // Enlaces en los mensajes: los http(s) se vuelven clicables, pero antes de salir de la página se pide confirmación
+  function conEnlaces(nodo, texto) {
+    var re = /https?:\/\/[^\s<>"']+/gi, ult = 0, m;
+    while ((m = re.exec(texto))) {
+      var url = m[0], resto = "";
+      var fin = url.match(/[.,;:!?)\]]+$/); if (fin) { resto = fin[0]; url = url.slice(0, -resto.length); }
+      if (m.index > ult) nodo.appendChild(document.createTextNode(texto.slice(ult, m.index)));
+      var host = ""; try { host = new URL(url).host; } catch (e) { host = ""; }
+      if (host) {
+        var a = el("a", "chat-enlace", url); a.href = "#"; a.setAttribute("role", "link");
+        a.addEventListener("click", (function (u, h) { return function (e) { e.preventDefault(); e.stopPropagation(); confirmarEnlace(u, h); }; })(url, host));
+        a.addEventListener("keydown", function (e) { e.stopPropagation(); });
+        nodo.appendChild(a);
+      } else nodo.appendChild(document.createTextNode(url));
+      if (resto) nodo.appendChild(document.createTextNode(resto));
+      ult = m.index + m[0].length;
+    }
+    if (ult < texto.length) nodo.appendChild(document.createTextNode(texto.slice(ult)));
+  }
+  function confirmarEnlace(url, host) {
+    var c = el("div");
+    c.appendChild(el("p", "nota", tr("Vas a salir de la página. Abre enlaces solo si confías en quien los envió.")));
+    c.appendChild(el("p", "msg-texto", host));
+    var no = el("button", "btn secondary", tr("Cancelar")); no.type = "button";
+    var si = el("button", "btn", tr("Abrir enlace")); si.type = "button";
+    var fila = el("div", "clave-botones"); fila.append(no, si); c.appendChild(fila);
+    var tj = window.Tarjeta.abrir(tr("Enlace externo"), c, no);
+    no.addEventListener("click", tj.cerrar);
+    si.addEventListener("click", function () { window.open(url, "_blank", "noopener,noreferrer"); tj.cerrar(); });
+  }
   var SVG = "http://www.w3.org/2000/svg";
   function svg(d) { var s = document.createElementNS(SVG, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); d.split("|").forEach(function (x) { var p = document.createElementNS(SVG, "path"); p.setAttribute("d", x); s.appendChild(p); }); return s; }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -492,7 +523,7 @@
         fila.appendChild(cita);
       }
       // Clic en el mensaje: lista de opciones (o marcar, si se está seleccionando)
-      var bur = el("div", "chat-burbuja", m.texto);
+      var bur = el("div", "chat-burbuja"); conEnlaces(bur, m.texto);
       bur.tabIndex = 0; bur.setAttribute("role", "button"); bur.setAttribute("aria-haspopup", "menu");
       bur.addEventListener("click", function (e) { if (modoSel) return; abrirMenuMsg(e, m); });
       bur.addEventListener("contextmenu", function (e) { if (modoSel) return; e.preventDefault(); abrirMenuMsg(e, m); });
