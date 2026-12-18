@@ -363,8 +363,8 @@
         return;
       }
       miembro = r.miembro; pintar(r);
-      // La barra de direcciones queda limpia: .../@usuario (GitHub Pages lo atiende con 404.html → perfil.html?@usuario)
-      try { if ((id || arroba) && r.perfil && r.perfil.usuario) history.replaceState(null, "", location.pathname.replace(/[^\/]*$/, "") + "@" + r.perfil.usuario); } catch (e) { /* nada */ }
+      // Un enlace antiguo (con id) se deja con el @ en la barra de direcciones
+      try { if (id && r.perfil && r.perfil.usuario && !arroba) history.replaceState(null, "", "perfil.html?@" + r.perfil.usuario); } catch (e) { /* nada */ }
     });
   }
   // Cada 2 s solo se consulta el estado (ligero); si la persona deja de ser visible se vuelve a cargar todo
