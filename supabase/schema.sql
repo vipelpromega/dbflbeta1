@@ -1,5 +1,5 @@
 -- =====================================================================
---  dbfl · Cuentas, códigos de registro y panel de administración
+--  dbflbeta1 · Cuentas, códigos de registro y panel de administración
 --
 --  Cómo usarlo: Supabase -> SQL Editor -> New query -> pega TODO este
 --  archivo -> Run. Se puede ejecutar más de una vez sin problema.
