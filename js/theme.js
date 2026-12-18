@@ -150,20 +150,51 @@
   /* ---------- Diseño: moderno (por defecto, experimental) o clásico. Se guarda en este dispositivo. ---------- */
   // css/moderno.css va enlazado en cada página; aquí solo se activa o desactiva (sin recargar).
   function leerDiseno() { return leer("diseno", ["clasico", "moderno"], "moderno"); }
-  function aplicarDiseno() {
+  function aplicarDiseno(crear) {
     var d = leerDiseno();
     root.setAttribute("data-diseno", d);
     var l = document.querySelector('link[href$="moderno.css"]');
-    if (l) l.disabled = d !== "moderno";
+    // Se quita/añade el <link> (en vez de usar .disabled, que falla si la hoja aún se está cargando)
+    if (d === "clasico") { if (l) l.parentNode.removeChild(l); return !!l; }
+    if (!l && crear && document.head) {
+      l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/moderno.css"; l.id = "css-moderno";
+      document.head.appendChild(l);
+    }
     return !!l;
   }
-  function setDiseno(v) { if (v !== "clasico" && v !== "moderno") return; guardar("diseno", v === "clasico" ? "clasico" : null); aplicarDiseno(); try { window.dispatchEvent(new Event("diseno-cambio")); } catch (e) { /* nada */ } }
+  function setDiseno(v) { if (v !== "clasico" && v !== "moderno") return; guardar("diseno", v === "clasico" ? "clasico" : null); aplicarDiseno(true); try { window.dispatchEvent(new Event("diseno-cambio")); } catch (e) { /* nada */ } }
   // este script va en <head>, antes de las hojas de estilo: se vigila la llegada del <link> para apagarlo antes de pintar si hace falta
   if (!aplicarDiseno() && window.MutationObserver) {
     var vig = new MutationObserver(function () { if (aplicarDiseno()) vig.disconnect(); });
     vig.observe(root, { childList: true, subtree: true });
     document.addEventListener("DOMContentLoaded", function () { aplicarDiseno(); vig.disconnect(); });
   }
+
+  /* ---------- Pantalla de carga (fondo desenfocado) hasta que la página termine de cargar ---------- */
+  (function pantallaCarga() {
+    if (!document.head && !root) return;
+    var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/carga.css"; l.id = "css-carga";
+    (document.head || root).appendChild(l);
+    var el = null, quitada = false;
+    function crear() {
+      if (el || quitada || !document.body) return;
+      el = document.createElement("div"); el.className = "pantalla-carga";
+      el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); el.setAttribute("aria-label", "Cargando");
+      var r = document.createElement("div"); r.className = "pantalla-carga-rueda"; el.appendChild(r);
+      document.body.insertBefore(el, document.body.firstChild);
+    }
+    function quitar() {
+      if (quitada) return; quitada = true;
+      if (!el) return;
+      el.classList.add("fuera");
+      setTimeout(function () { if (el && el.parentNode) el.parentNode.removeChild(el); }, 500);
+    }
+    var vig2 = window.MutationObserver ? new MutationObserver(function () { if (document.body) { crear(); vig2.disconnect(); } }) : null;
+    if (document.body) crear(); else if (vig2) vig2.observe(root, { childList: true });
+    if (document.readyState === "complete") quitar();
+    else window.addEventListener("load", function () { setTimeout(quitar, 150); });
+    setTimeout(quitar, 5000); // seguridad: nunca se queda pegada
+  })();
 
   apply();
   aplicarAccesibilidad();
