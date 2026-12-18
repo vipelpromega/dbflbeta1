@@ -147,10 +147,28 @@
   function setContraste(on) { guardar("contraste", on ? "alto" : null); cambioAcc(); }
   function setMovimiento(on) { guardar("movimiento", on ? "reducido" : null); cambioAcc(); }
 
+  /* ---------- Diseño: moderno (por defecto, experimental) o clásico. Se guarda en este dispositivo. ---------- */
+  // css/moderno.css va enlazado en cada página; aquí solo se activa o desactiva (sin recargar).
+  function leerDiseno() { return leer("diseno", ["clasico", "moderno"], "moderno"); }
+  function aplicarDiseno() {
+    var d = leerDiseno();
+    root.setAttribute("data-diseno", d);
+    var l = document.querySelector('link[href$="moderno.css"]');
+    if (l) l.disabled = d !== "moderno";
+    return !!l;
+  }
+  function setDiseno(v) { if (v !== "clasico" && v !== "moderno") return; guardar("diseno", v === "clasico" ? "clasico" : null); aplicarDiseno(); try { window.dispatchEvent(new Event("diseno-cambio")); } catch (e) { /* nada */ } }
+  // este script va en <head>, antes de las hojas de estilo: se vigila la llegada del <link> para apagarlo antes de pintar si hace falta
+  if (!aplicarDiseno() && window.MutationObserver) {
+    var vig = new MutationObserver(function () { if (aplicarDiseno()) vig.disconnect(); });
+    vig.observe(root, { childList: true, subtree: true });
+    document.addEventListener("DOMContentLoaded", function () { aplicarDiseno(); vig.disconnect(); });
+  }
+
   apply();
   aplicarAccesibilidad();
   aplicarBlur();
   aplicarAcento(leerAcento());
   window.Theme = { get: read, set: set, getAccent: leerAcento, setAccent: setAcento, getBlur: leerBlur, setBlur: setBlur,
-    getLetra: leerLetra, setLetra: setLetra, getContraste: leerContraste, setContraste: setContraste, getMovimiento: leerMovimiento, setMovimiento: setMovimiento };
+    getLetra: leerLetra, setLetra: setLetra, getContraste: leerContraste, setContraste: setContraste, getMovimiento: leerMovimiento, setMovimiento: setMovimiento, getDiseno: leerDiseno, setDiseno: setDiseno };
 })();

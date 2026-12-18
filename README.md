@@ -263,3 +263,7 @@ En **Comunicación** se ve, junto al nombre de la otra persona (cabecera de la c
 ## Diseño moderno (prueba)
 `css/moderno.css` (se carga la última en cada página) rediseña la página sin tocar el resto de hojas: paleta «grafito y ultramar» (oscuro y claro), tipografía **Geist** (`fonts/geist-latin-wght-normal.woff2`, licencia OFL en `fonts/Geist-LICENSE.txt`; por eso la política de seguridad de cada `.html` incluye `font-src 'self'`), esquinas más redondeadas, líneas finas, campos con anillo de enfoque, botones planos y ventanas flotantes con fondo difuminado. El color de énfasis elegido por la persona y el contraste alto siguen mandando.
 **Para volver al diseño anterior:** la rama/commit `diseno-anterior` (`f94c5d3`) guarda la página tal como estaba; basta con quitar el enlace a `css/moderno.css` de los `.html` (o restaurar ese commit).
+
+
+### Cambiar de diseño
+En **Configuración → Apariencia → Diseño** se elige entre *Clásico* y *Moderno (Experimental)*. Se guarda en este dispositivo (`localStorage` `diseno`); `js/theme.js` activa o desactiva `css/moderno.css` al instante. Por defecto: Moderno.

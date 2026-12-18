@@ -59,6 +59,13 @@
     idiomaSel.addEventListener("change", () => { if (idiomaSel.value !== window.I18n.get()) window.I18n.set(idiomaSel.value); });
   }
 
+  // ---------- Diseño (clásico / moderno) ----------
+  const disenoSel = document.getElementById("diseno-select");
+  if (disenoSel && window.Theme) {
+    disenoSel.value = window.Theme.getDiseno();
+    disenoSel.addEventListener("change", () => window.Theme.setDiseno(disenoSel.value));
+  }
+
   // ---------- Color de acento ----------
   const RECOM = [
     { n: "Azul", t: "solido", c1: "#0078d4" }, { n: "Violeta", t: "solido", c1: "#8764b8" },
