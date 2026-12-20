@@ -243,7 +243,10 @@
       $("tzd-nombre").textContent = it.nombre;
       var ft = $("tzd-pfoto"); ft.replaceChildren();
       var im0 = (Array.isArray(it.imagenes) ? it.imagenes : []).filter(imgValida)[0];
-      if (im0) { var im = el("img"); ponerImagen(im, im0); im.alt = it.nombre; ft.appendChild(im); }
+      // Con la opción «imagen de fondo» la foto va detrás del temporizador; si no, dentro del panel de información
+      var fondoDet = $("tzd-fondo"); fondoDet.replaceChildren(); panel.classList.remove("con-fondo");
+      if (im0 && im0.fondo === true) { var imf = el("img"); ponerImagen(imf, im0); fondoDet.appendChild(imf); panel.classList.add("con-fondo"); }
+      else if (im0) { var im = el("img"); ponerImagen(im, im0); im.alt = it.nombre; ft.appendChild(im); }
       ft.hidden = true;
       $("tzd-borrar").hidden = !r.puede_borrar;
       panel.hidden = false; document.body.classList.add("tz-abierto"); if (window.Latidos) window.Latidos.enfocar(it.id);
@@ -289,7 +292,7 @@
 
   // ---------- Crear ----------
   function abrirCrear(edit) {
-    var img = null;   // { d, x, y }
+    var img = null;   // { d, x, y, fondo }
     var ocupado = 0;
     var f = el("form", "tarjeta-form tz-form"); f.noValidate = true; f.autocomplete = "off";
     function campo(etiqueta, nodo, id) { var l = el("label", "f-label", t(etiqueta)); if (id) l.htmlFor = id; f.append(l, nodo); }
@@ -317,6 +320,10 @@
     var add = el("button", "btn secondary"); add.type = "button";
     var quitar = el("button", "btn secondary", t("Quitar imagen")); quitar.type = "button"; quitar.hidden = true;
     var accs = el("div", "tz-img-acc"); accs.append(add, quitar);
+    // Opción: mostrar la imagen de fondo en la pantalla completa del temporizador (en vez de dentro del panel de información)
+    var fondoCaja = el("input"); fondoCaja.type = "checkbox"; fondoCaja.id = "tz-f-fondo";
+    var fondoEt = el("label", "tz-f-check"); fondoEt.htmlFor = "tz-f-fondo"; fondoEt.append(fondoCaja, el("span", "", t("Usar la imagen de fondo en pantalla completa")));
+    fondoCaja.addEventListener("change", function () { if (img) img.fondo = fondoCaja.checked; });
     var aviso = el("p", "f-error"); aviso.setAttribute("role", "alert");
     var previas = [];
     function previa(modo, etiqueta) {
@@ -347,6 +354,7 @@
         o.fondo.hidden = !img; if (img) ponerImagen(o.img, img);
       });
       add.textContent = t(img ? "Cambiar imagen" : "Añadir imagen"); quitar.hidden = !img;
+      fondoEt.hidden = !img; fondoCaja.checked = !!(img && img.fondo);
       ayuda.hidden = !img;
     }
     var ayuda = el("p", "nota tz-previa-ayuda", t("Arrastra cualquier vista previa para encuadrar la imagen.")); ayuda.hidden = true;
@@ -357,7 +365,7 @@
     arch.addEventListener("change", function () {
       var file = arch.files && arch.files[0]; arch.value = ""; aviso.textContent = ""; if (!file) return;
       ocupado++; add.disabled = true;
-      window.Tarjeta.prepararImagen(file).then(function (d) { img = { d: d, x: 50, y: 50 }; }, function () { aviso.textContent = t("La imagen no se pudo usar (usa PNG, JPG o WebP)."); })
+      window.Tarjeta.prepararImagen(file).then(function (d) { img = { d: d, x: 50, y: 50, fondo: img ? !!img.fondo : false }; }, function () { aviso.textContent = t("La imagen no se pudo usar (usa PNG, JPG o WebP)."); })
         .then(function () { ocupado--; add.disabled = false; pintaPrevias(); });
     });
     [nombre, fecha, hora].forEach(function (x) { x.addEventListener("input", pintaPrevias); x.addEventListener("change", pintaPrevias); });
@@ -387,10 +395,10 @@
       var df = new Date(edit.fin);
       nombre.value = edit.nombre; desc.value = edit.descripcion || ""; pc();
       fecha.value = df.getFullYear() + "-" + pad(df.getMonth() + 1) + "-" + pad(df.getDate()); hora.value = pad(df.getHours()) + ":" + pad(df.getMinutes());
-      var i0 = (Array.isArray(edit.imagenes) ? edit.imagenes : []).filter(imgValida)[0]; if (i0) img = { d: i0.d, x: Number(i0.x) || 50, y: Number(i0.y) || 50 };
+      var i0 = (Array.isArray(edit.imagenes) ? edit.imagenes : []).filter(imgValida)[0]; if (i0) img = { d: i0.d, x: Number(i0.x) || 50, y: Number(i0.y) || 50, fondo: i0.fondo === true };
     }
     pintaPrevias();
-    f.append(accs, arch, aviso, ayuda, previasBox);
+    f.append(accs, fondoEt, arch, aviso, ayuda, previasBox);
 
     var error = el("p", "f-error"); error.setAttribute("role", "alert");
     var ok = el("button", "btn", t(edit ? "Guardar" : "Crear")); ok.type = "submit";
@@ -411,7 +419,7 @@
       if (isNaN(fin) || (!edit && fin.getTime() <= ahora())) { error.textContent = A.textoError("fecha_pasada"); fecha.focus(); return; }
       if (ocupado) { error.textContent = t("Espera a que terminen de cargar las imágenes."); return; }
       ok.disabled = true;
-      (edit ? A.editarTemporizador(edit.id, nom, fin.toISOString(), desc.value.trim(), img ? [{ d: img.d, x: img.x, y: img.y }] : []) : A.crearTemporizador(nom, fin.toISOString(), desc.value.trim(), img ? [{ d: img.d, x: img.x, y: img.y }] : [])).then(function (r) {
+      (edit ? A.editarTemporizador(edit.id, nom, fin.toISOString(), desc.value.trim(), img ? [{ d: img.d, x: img.x, y: img.y, fondo: !!img.fondo }] : []) : A.crearTemporizador(nom, fin.toISOString(), desc.value.trim(), img ? [{ d: img.d, x: img.x, y: img.y, fondo: !!img.fondo }] : [])).then(function (r) {
         ok.disabled = false;
         if (!r || !r.ok) { error.textContent = A.textoError(r && r.error); return; }
         tj.cerrar(); huella = ""; cargar(true); if (edit && detalleActual && detalleActual.it.id === edit.id) { detalleActual = null; ruta(); }

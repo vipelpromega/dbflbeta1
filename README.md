@@ -281,3 +281,6 @@ Los perfiles se enlazan como `perfil.html?@usuario` (antes `perfil.html?id=<uuid
 `_redirects` reescribe `/@usuario` → `perfil.html` (la dirección se queda como `/@usuario`) y `_headers` añade cabeceras de seguridad. Pasos: Cloudflare → Workers & Pages → Create → Pages → conectar el repo `webpagebetatest1`, sin comando de build y con directorio de salida `/`. Tras publicar, añade la nueva dirección en Supabase si usas restricciones de origen. GitHub Pages no usa esos dos archivos: ahí los perfiles se quedan como `perfil.html?@usuario`. (Por ahora solo se usa GitHub Pages.)
 
 Al cambiar de diseño se muestra la pantalla de carga unos instantes mientras se aplican los estilos, para que el cambio no sea brusco.
+
+### Imagen de fondo en los temporizadores
+Al crear o editar un temporizador con imagen aparece la casilla «Usar la imagen de fondo en pantalla completa». Si está marcada, la foto se muestra detrás del reloj en la pantalla completa (con un velo oscuro para que se lea) y ya no aparece dentro del panel de información. Se guarda como `fondo: true` dentro del objeto de la imagen (`temporizadores.imagenes`), así que los temporizadores antiguos siguen igual. **Vuelve a ejecutar `supabase/schema.sql`** (las funciones `crear_temporizador` y `editar_temporizador` ahora conservan esa marca).

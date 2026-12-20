@@ -3294,7 +3294,7 @@ create table if not exists public.temporizadores (
   nombre      text not null check (char_length(nombre) between 1 and 60),
   descripcion text not null default '' check (char_length(descripcion) <= 500),
   fin         timestamptz not null,
-  -- a lo sumo una imagen: [{ d: data URL, x: 0..100, y: 0..100 }] (x, y = punto de enfoque)
+  -- a lo sumo una imagen: [{ d: data URL, x: 0..100, y: 0..100, fondo: bool }] (x, y = punto de enfoque; fondo = se muestra de fondo en pantalla completa)
   imagenes    jsonb not null default '[]'::jsonb,
   creado      timestamptz not null default now()
 );
@@ -3329,7 +3329,7 @@ begin
     px := 50; py := 50;
     if jsonb_typeof(e -> 'x') = 'number' then px := greatest(0, least(100, round((e ->> 'x')::numeric)::int)); end if;
     if jsonb_typeof(e -> 'y') = 'number' then py := greatest(0, least(100, round((e ->> 'y')::numeric)::int)); end if;
-    imgs := imgs || jsonb_build_array(jsonb_build_object('d', e ->> 'd', 'x', px, 'y', py));
+    imgs := imgs || jsonb_build_array(jsonb_build_object('d', e ->> 'd', 'x', px, 'y', py, 'fondo', coalesce(e ->> 'fondo', 'false') = 'true'));
   end loop;
   if (select count(*) from public.temporizadores t where t.de = v.id and t.creado > now() - interval '10 minutes') >= 20 then
     return jsonb_build_object('ok', false, 'error', 'demasiados');
@@ -3420,7 +3420,7 @@ begin
     px := 50; py := 50;
     if jsonb_typeof(e -> 'x') = 'number' then px := greatest(0, least(100, round((e ->> 'x')::numeric)::int)); end if;
     if jsonb_typeof(e -> 'y') = 'number' then py := greatest(0, least(100, round((e ->> 'y')::numeric)::int)); end if;
-    imgs := imgs || jsonb_build_array(jsonb_build_object('d', e ->> 'd', 'x', px, 'y', py));
+    imgs := imgs || jsonb_build_array(jsonb_build_object('d', e ->> 'd', 'x', px, 'y', py, 'fondo', coalesce(e ->> 'fondo', 'false') = 'true'));
   end loop;
   update public.temporizadores set nombre = nom, descripcion = des, fin = p_fin, imagenes = imgs where id = p_id;
   get diagnostics n = row_count;
