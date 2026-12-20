@@ -5,7 +5,7 @@
   if (window.MusicaCola) return;
   var A = window.Auth;
   var t = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
-  var RE_AVATAR = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/, MAX_BYTES = 6 * 1024 * 1024, MAX_COLA = 5;
+  var RE_AVATAR = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/, MAX_BYTES = 5900000, MAX_COLA = 5;
   var TIPOS = /^audio\/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm)$/;
   function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
   function icono(d) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); s.appendChild(p); return s; }
@@ -110,7 +110,7 @@
       fr.onload = function () {
         var data = String(fr.result).replace(/^data:[^;,]*/, "data:" + (tipo === "audio/mp3" ? "audio/mpeg" : tipo));
         A.colaAgregar(fl.name.replace(/\.[^.]+$/, "").slice(0, 60) || "Música", data, anonCb.checked).then(function (r) {
-          if (!r || !r.ok) { añadir.disabled = st.total >= MAX_COLA; err.textContent = A.textoError(r && r.error); if (r && r.error === "cola_llena") recargar(); return; }
+          if (!r || !r.ok) { añadir.disabled = st.total >= MAX_COLA; err.textContent = A.textoErrorR(r); if (r && r.error === "cola_llena") recargar(); return; }
           return recargar();
         }, function () { añadir.disabled = false; err.textContent = t("Ocurrió un error. Inténtalo de nuevo."); });
       };

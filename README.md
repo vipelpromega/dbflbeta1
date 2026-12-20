@@ -284,3 +284,6 @@ Al cambiar de diseño se muestra la pantalla de carga unos instantes mientras se
 
 ### Imagen de fondo en los temporizadores
 Al crear o editar un temporizador con imagen aparece la casilla «Usar la imagen de fondo en pantalla completa». Si está marcada, la foto se muestra detrás del reloj en la pantalla completa (con un velo oscuro para que se lea) y ya no aparece dentro del panel de información. Se guarda como `fondo: true` dentro del objeto de la imagen (`temporizadores.imagenes`), así que los temporizadores antiguos siguen igual. **Vuelve a ejecutar `supabase/schema.sql`** (las funciones `crear_temporizador` y `editar_temporizador` ahora conservan esa marca).
+
+### Subida de música: errores y límites
+Si la subida falla por el servidor, el mensaje ahora añade el estado HTTP y el motivo (por ejemplo «(HTTP 500: canceling statement due to statement timeout)»), para saber qué pasó. Las subidas esperan hasta 2 minutos (antes 15 s) y el archivo máximo es ~5,9 MB (la base de datos acepta hasta 8 100 000 caracteres en base64). `schema.sql` amplía a 20 s el tiempo máximo de consulta del rol `anon` (Supabase usa 3 s por defecto). **Vuelve a ejecutar `supabase/schema.sql`.**

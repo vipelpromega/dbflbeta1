@@ -3443,13 +3443,19 @@ insert into public.musica_config (id) values (true) on conflict do nothing;
 create table if not exists public.musica_espera (
   id     uuid primary key default gen_random_uuid(),
   nombre text not null check (char_length(nombre) between 1 and 60),
-  audio  text not null check (char_length(audio) <= 8000000),
+  audio  text not null check (char_length(audio) <= 8100000),
   marcas jsonb not null default '[]'::jsonb,   -- segundos de la pista en que cae un latido (modo «personalizado»)
   creado timestamptz not null default now()
 );
+-- Supabase corta por defecto cada consulta de «anon» a los 3 s: subir una música de ~6 MB puede tardar más.
+-- Se amplía a 20 s (si el rol no se puede cambiar desde aquí, simplemente se ignora).
+do $$ begin
+  alter role anon set statement_timeout = '20s';
+exception when others then null;
+end $$;
 -- subir el límite si la tabla ya existía con el anterior (3 000 000)
 alter table public.musica_espera drop constraint if exists musica_espera_audio_check;
-alter table public.musica_espera add constraint musica_espera_audio_check check (char_length(audio) <= 8000000);
+alter table public.musica_espera add constraint musica_espera_audio_check check (char_length(audio) <= 8100000);
 -- reproducción: orden de la lista y, si se elige, una sola pista en bucle
 alter table public.musica_espera add column if not exists prioridad boolean not null default false;
 alter table public.musica_config add column if not exists orden text not null default 'secuencial';
@@ -3461,10 +3467,12 @@ create table if not exists public.musica_cola (
   id         uuid primary key default gen_random_uuid(),
   usuario_id uuid not null references public.usuarios(id) on delete cascade,
   nombre     text not null check (char_length(nombre) between 1 and 60),
-  audio      text not null check (char_length(audio) <= 8000000),
+  audio      text not null check (char_length(audio) <= 8100000),
   estado     text not null default 'pendiente' check (estado in ('pendiente', 'aprobada')),
   creado     timestamptz not null default now()
 );
+alter table public.musica_cola drop constraint if exists musica_cola_audio_check;
+alter table public.musica_cola add constraint musica_cola_audio_check check (char_length(audio) <= 8100000);
 alter table public.musica_cola add column if not exists anonimo boolean not null default false;
 alter table public.musica_espera add column if not exists proponente uuid references public.usuarios(id) on delete set null;
 alter table public.musica_espera add column if not exists anonimo boolean not null default false;
@@ -3548,7 +3556,7 @@ begin
   nom := btrim(regexp_replace(coalesce(p_nombre, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
   if nom = '' then return jsonb_build_object('ok', false, 'error', 'nombre_vacio'); end if;
   if char_length(nom) > 60 then nom := left(nom, 60); end if;
-  if p_audio is null or char_length(p_audio) > 8000000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
+  if p_audio is null or char_length(p_audio) > 8100000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
   if left(p_audio, 80) !~ '^data:audio/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm);base64,'
      or substr(p_audio, position(',' in p_audio) + 1) ~ '[^A-Za-z0-9+/=]' then
     return jsonb_build_object('ok', false, 'error', 'audio_formato');
@@ -3631,7 +3639,7 @@ begin
   nom := btrim(regexp_replace(coalesce(p_nombre, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
   if nom = '' then return jsonb_build_object('ok', false, 'error', 'nombre_vacio'); end if;
   if char_length(nom) > 60 then nom := left(nom, 60); end if;
-  if p_audio is null or char_length(p_audio) > 8000000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
+  if p_audio is null or char_length(p_audio) > 8100000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
   if left(p_audio, 80) !~ '^data:audio/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm);base64,'
      or substr(p_audio, position(',' in p_audio) + 1) ~ '[^A-Za-z0-9+/=]' then
     return jsonb_build_object('ok', false, 'error', 'audio_formato');

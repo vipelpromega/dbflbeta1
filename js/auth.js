@@ -75,7 +75,7 @@
     if (!CONFIGURADO) return Promise.resolve({ ok: false, error: "sin_config" });
 
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var temporizador = ctl ? setTimeout(function () { ctl.abort(); }, ESPERA_MS) : null;
+    var temporizador = ctl ? setTimeout(function () { ctl.abort(); }, (opciones && opciones.espera) || ESPERA_MS) : null;
     var fin = function (x) { if (temporizador) clearTimeout(temporizador); return x; };
 
     return fetch(String(cfg.url).replace(/\/+$/, "") + "/rest/v1/rpc/" + nombre, {
@@ -89,7 +89,8 @@
         if (resp.ok && datos && typeof datos === "object" && "ok" in datos) return fin(datos);
         if (resp.status === 401 || resp.status === 403) return fin({ ok: false, error: "clave" });
         if (resp.status === 404 || (datos && datos.code === "PGRST202")) return fin({ ok: false, error: "sin_script" });
-        return fin({ ok: false, error: "servidor" });
+        // se conservan el estado HTTP y el mensaje del servidor para poder diagnosticar (se muestran en la subida de música)
+        return fin({ ok: false, error: "servidor", estado: resp.status, detalle: datos && (datos.message || datos.error || datos.hint) ? String(datos.message || datos.error || datos.hint).slice(0, 140) : "" });
       });
     }, function () {
       return fin({ ok: false, error: "red" });
@@ -569,11 +570,17 @@
     muchas_imagenes: "Solo puedes añadir una imagen."
   };
   function textoError(c) { return tr_(ERRORES[c] || mensaje({ error: c })); }
-  function conSesion(nombre, args) {
+  // Igual que textoError pero, si falló el servidor, añade el estado HTTP y el motivo (ayuda a saber qué pasó)
+  function textoErrorR(r) {
+    var base = textoError(r && r.error);
+    if (r && r.error === "servidor" && (r.estado || r.detalle)) base += " (" + [r.estado ? "HTTP " + r.estado : "", r.detalle || ""].filter(Boolean).join(": ") + ")";
+    return base;
+  }
+  function conSesion(nombre, args, opciones) {
     var s = leerSesion();
     if (!s) return Promise.resolve({ ok: false, error: "sesion" });
     args = args || {}; args.p_token = s.token;
-    return rpc(nombre, args).then(function (r) { return r.ok ? r : { ok: false, error: r.error || "error" }; });
+    return rpc(nombre, args, opciones).then(function (r) { if (r.ok) return r; r.error = r.error || "error"; return r; });
   }
   // Los enlaces se escriben con o sin «https://»; el servidor solo acepta https de YouTube / Spotify / Roblox
   function normalizarEnlace(v) {
@@ -664,12 +671,12 @@
   function musicaConfig(activa, ritmo) { return conSesion("musica_guardar_config", { p_activa: !!activa, p_ritmo: ritmo }); }
   function musicaReproduccion(orden, bucle) { return conSesion("musica_guardar_reproduccion", { p_orden: orden, p_bucle: bucle || null }); }
   function colaListar() { return conSesion("musica_cola_listar", {}); }
-  function colaAgregar(nombre, audio, anonimo) { return conSesion("musica_cola_agregar", { p_nombre: nombre, p_audio: audio, p_anonimo: !!anonimo }); }
+  function colaAgregar(nombre, audio, anonimo) { return conSesion("musica_cola_agregar", { p_nombre: nombre, p_audio: audio, p_anonimo: !!anonimo }, { espera: 120000 }); }
   function colaDecidir(id, aprobar) { return conSesion("musica_cola_decidir", { p_id: id, p_aprobar: !!aprobar }); }
   function colaQuitar(id) { return conSesion("musica_cola_quitar", { p_id: id }); }
   function colaAudio(id) { return conSesion("musica_cola_audio", { p_id: id }); }
   function colaReproducida(id) { return conSesion("musica_cola_reproducida", { p_id: id }); }
-  function musicaAgregar(nombre, audio) { return conSesion("musica_agregar", { p_nombre: nombre, p_audio: audio }); }
+  function musicaAgregar(nombre, audio) { return conSesion("musica_agregar", { p_nombre: nombre, p_audio: audio }, { espera: 120000 }); }
   function musicaBorrar(id) { return conSesion("musica_borrar", { p_id: id }); }
   function musicaAudio(id) { return conSesion("musica_audio", { p_id: id }); }
   function musicaMarcas(id, marcas) { return conSesion("musica_guardar_marcas", { p_id: id, p_marcas: marcas }); }
@@ -913,7 +920,7 @@
     amistad: amistad,
     notificacionesCantidad: notificacionesCantidad,
     notificaciones: notificaciones,
-    textoError: textoError,
+    textoError: textoError, textoErrorR: textoErrorR,
     miPerfilExtra: miPerfilExtra,
     guardarPerfil: guardarPerfil,
     cambiarBanner: cambiarBanner,
