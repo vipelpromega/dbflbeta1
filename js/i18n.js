@@ -388,7 +388,7 @@
   Object.assign(EN, {
     "Subcategorías de Eventos": "Event subcategories", "Cuentas regresivas hasta una fecha": "Countdowns to a date",
     "Temporizador rápido": "Quick timer", "Cuadrícula": "Grid", "Lista vertical": "Vertical list", "Crear temporizador": "Create timer",
-    "Todavía no hay temporizadores.": "There are no timers yet.", "Finalizó": "Ended", "Finaliza en:": "Ends in:", "Finaliza el": "Ends on",
+    "Todavía no hay temporizadores.": "There are no timers yet.", "Finalizó": "Ended", "Finaliza en:": "Ends in:", "Faltan:": "Time left:", "Finaliza el": "Ends on",
     "Este temporizador ya terminó": "This timer has already ended", "Meses": "Months", "Días": "Days", "Horas": "Hours", "Minutos": "Minutes", "Segundos": "Seconds",
     "Volver": "Back", "Borrar temporizador": "Delete timer", "¿Borrar este temporizador?": "Delete this timer?", "Se borrará para todos y no se puede deshacer.": "It will be deleted for everyone and can't be undone.",
     "Borrar": "Delete", "Nuevo temporizador": "New timer", "Nombre del evento": "Event name", "Fecha": "Date", "Hora": "Time", "Crear": "Create",
