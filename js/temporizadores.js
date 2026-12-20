@@ -42,7 +42,7 @@
   function resumen(b) {
     if (b.listo) return t("Finalizó");
     var x = b.m > 0 ? b.m + "m " + b.d + "d" : b.d > 0 ? b.d + "d " + b.h + "h" : b.h > 0 ? b.h + "h " + b.i + "m" : b.i + "m " + b.s + "s";
-    return t("Finaliza en:") + " " + x;
+    return t("Faltan:") + " " + x;
   }
   function fraccion(it, ya) {
     var ini = new Date(it.creado).getTime(), fin = new Date(it.fin).getTime();
@@ -350,7 +350,7 @@
         o.nom.textContent = nombre.value.trim() || t("Nombre del evento");
         UNID.forEach(function (u) { o.refs[u].textContent = pad(b[u]); });
         o.fch.textContent = d ? fechaLarga(d.toISOString()) : "";
-        o.resta.textContent = d && !b.listo ? resumen(b) : t("Finaliza en:") + " 0m 0d";
+        o.resta.textContent = d && !b.listo ? resumen(b) : t("Faltan:") + " 0m 0d";
         o.fondo.hidden = !img; if (img) ponerImagen(o.img, img);
       });
       add.textContent = t(img ? "Cambiar imagen" : "Añadir imagen"); quitar.hidden = !img;
