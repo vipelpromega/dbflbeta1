@@ -1,15 +1,5 @@
-/* Aplicaciones: tarjetas con la imagen a la derecha que se desvanece hacia la izquierda (como los temporizadores en lista) */
+/* Aplicaciones: las tarjetas usan el diseño de las de Eventos (css/eventos-lista.css: largas, con la imagen a la derecha
+   que se desvanece y gira un poco al pasar el ratón). Aquí solo el contenedor. */
 .apps-pag { width: 100%; }
-.apps-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
-.app-card {
-  position: relative; overflow: hidden; isolation: isolate; box-sizing: border-box; min-height: 110px; color: #fff;
-  background: linear-gradient(90deg, #0a0a0a 55%, #0e1510); border: 1px solid #3F3F3F; border-radius: 10px;
-  font-family: 'Inter', sans-serif;
-}
-.app-fondo { position: absolute; top: 0; bottom: 0; right: 0; left: 35%; z-index: -1; }
-.app-fondo img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .8;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%); }
-.app-fondo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .45)); }
-.app-cont { position: relative; box-sizing: border-box; min-height: 110px; padding: 16px 18px; display: flex; flex-direction: column; justify-content: center; gap: 4px; max-width: 65%; }
-.app-titulo { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; }
-.app-desc { margin: 0; font-size: 13px; line-height: 1.4; opacity: .7; }
+/* La foto es alta: se baja un poco para que en la tarjeta larga se vean las cabezas de las piezas y no solo el tallo de la torre */
+.apps-pag .ev-i { --dy: 25cqw; }

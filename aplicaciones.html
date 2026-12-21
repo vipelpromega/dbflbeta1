@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="css/beta.css">
   <link rel="stylesheet" href="css/mensajes.css">
   <link rel="stylesheet" href="css/advertencias.css">
+  <link rel="stylesheet" href="css/eventos-lista.css">
   <link rel="stylesheet" href="css/aplicaciones.css">
   <link rel="stylesheet" href="css/moderno.css">
 </head>
@@ -83,17 +84,15 @@
     </header>
 
     <main class="apps-pag">
-      <ul class="apps-lista">
-        <li>
-          <article class="app-card" aria-labelledby="app-ajedrez-t">
-            <div class="app-fondo" aria-hidden="true"><img src="img/ajedrez.jpg" alt="" width="572" height="349"></div>
-            <div class="app-cont">
-              <h2 class="app-titulo" id="app-ajedrez-t">Ajedrez</h2>
-              <p class="app-desc">Juega partidas de ajedrez.</p>
-            </div>
-          </article>
-        </li>
-      </ul>
+      <div class="ev-lista">
+        <article class="ev-card ev-con-img" tabindex="0" role="button" aria-label="Ajedrez">
+          <div class="ev-fondo" aria-hidden="true"><img class="ev-i" src="img/ajedrez.jpg" alt="" decoding="async" draggable="false"></div>
+          <div class="ev-cont">
+            <div class="ev-titulo">Ajedrez</div>
+            <div class="ev-desc">Juega partidas de ajedrez.</div>
+          </div>
+        </article>
+      </div>
     </main>
   </div>
 
