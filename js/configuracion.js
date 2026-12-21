@@ -236,7 +236,7 @@
     if (!A || !bloque) return;
     if (A.estado() !== "usuario") { invitado.hidden = false; return; }
     bloque.hidden = false;
-    // Tarjeta plegable: se abre/cierra con la flecha; tras cambiar una opción se cierra sola (con calma, por si eliges varias)
+    // Tarjeta plegable: se abre/cierra solo con la flecha (no se cierra al cambiar una opción)
     function plegable(pid) {
       const cab = document.getElementById(pid + "-cab"), cuerpo = document.getElementById(pid + "-cuerpo"), tarjeta = cab.closest(".vis-card");
       let t = 0;
@@ -271,7 +271,7 @@
         else modos = modos.filter((m) => m !== c.value);
         if (!modos.length) modos = ["nadie"];            // sin ninguna opción equivale a «Nadie»
         if (extra && extra.alCambiar) extra.alCambiar(modos);
-        pintar(); guardar(); plegado.cerrarPronto();
+        pintar(); guardar();
       }));
       cajas.forEach((c) => { c.disabled = true; });
       pintar();
@@ -288,7 +288,7 @@
       (m) => A.guardarVisibilidadSeguim(m));
     const msgBloque = bloqueModos("vis-msg", plegMsg, document.getElementById("vis-msg-msg"),
       (m) => A.guardarVisibilidadMensajes(m));
-    chk.addEventListener("change", () => { estadoBloque.guardar(); plegEstado.cerrarPronto(); });
+    chk.addEventListener("change", () => { estadoBloque.guardar(); });
     chk.disabled = true;
     A.miVisibilidad().then((r) => {
       if (r.ok) chk.checked = r.invitados;
