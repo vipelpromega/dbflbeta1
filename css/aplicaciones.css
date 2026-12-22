@@ -1,5 +1,9 @@
 /* Aplicaciones: las tarjetas usan el diseño de las de Eventos (css/eventos-lista.css: largas, con la imagen a la derecha
-   que se desvanece y gira un poco al pasar el ratón). Aquí solo el contenedor. */
+   que se desvanece y gira un poco al pasar el ratón). Aquí: página ancha y ajuste de la imagen. */
+body.pagina-apps { --content-w: 1800px; }   /* la página abarca casi todo el ancho disponible */
 .apps-pag { width: 100%; }
-/* La foto es alta: se baja un poco para que en la tarjeta larga se vean las cabezas de las piezas y no solo el tallo de la torre */
-.apps-pag .ev-i { --dy: 25cqw; }
+
+/* La foto es panorámica: en vez del cuadrado de las tarjetas de Eventos (que la ampliaría muchísimo en una tarjeta ancha),
+   se usa un rectángulo un poco más ancho que el recuadro, centrado, para que el giro del ratón no deje huecos */
+.apps-pag .ev-fondo { left: 45%; }
+.apps-pag .ev-i { width: 112cqw; height: auto; --dy: 0px; }
