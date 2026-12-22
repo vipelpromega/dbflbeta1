@@ -1,81 +1,436 @@
-// Ajedrez: buscar partida (emparejamiento) y lista de partidas en vivo
+// Ajedrez: buscar y retar, tablero (el servidor valida cada jugada), relojes, chat, clasificación e historial
 (function () {
   "use strict";
   var A = window.Auth; if (!A || !A.estado()) return; // sin sesión ni invitado, la pantalla de acceso se encarga
   var t = function (s) { return window.I18n && window.I18n.t ? window.I18n.t(s) : s; };
   var $ = function (id) { return document.getElementById(id); };
-  var btn = $("ajz-buscar"), cancelar = $("ajz-cancelar"), texto = $("ajz-texto"), err = $("ajz-error");
-  var enc = $("ajz-encontrada"), av = $("ajz-av"), rivalEl = $("ajz-rival");
-  var lista = $("ajz-vivo-lista"), vacio = $("ajz-vivo-vacio");
-  var estado = "nada", temp = null, vivoTemp = null, ocupado = false;
-
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  function miembro() { return A.estado() === "usuario"; }
+  function boton(cls, txt, fn) { var b = el("button", cls, txt); b.type = "button"; b.addEventListener("click", fn); return b; }
+  var miembro = A.estado() === "usuario";
 
+  var ERR = {
+    modo: "Elige un modo de reloj válido.", amigo: "Solo puedes retar a tus amigos.", ocupado: "Uno de los dos ya está en una partida.",
+    ya_retado: "Ya enviaste ese reto. Espera la respuesta.", no_existe: "Eso ya no está disponible.", no_turno: "No es tu turno.",
+    ilegal: "Esa jugada no está permitida.", terminada: "La partida ya terminó.", no_jugador: "No juegas en esta partida.",
+    rapido: "Espera un segundo antes de enviar otro mensaje.", texto: "Escribe un mensaje de hasta 120 caracteres.", oferta: "Ya no hay una oferta de tablas."
+  };
+  function textoError(r) { return r && ERR[r.error] ? t(ERR[r.error]) : A.textoErrorR(r); }
+  var MOTIVO = { mate: "Jaque mate", tiempo: "Se acabó el tiempo", abandono: "Abandono", acuerdo: "Tablas por acuerdo", ahogado: "Rey ahogado", material: "Material insuficiente", "50": "Regla de los 50 movimientos", repeticion: "Triple repetición", inactividad: "Cerrada por inactividad" };
+  var NOMBRE = { p: "peón", n: "caballo", b: "alfil", r: "torre", q: "dama", k: "rey" };
+  function modoTexto(m) { return m === "sin" ? t("Sin reloj") : m.split("+")[0] + " min"; }
+
+  /* ---------- Sonidos (sintetizados) ---------- */
+  var mudo = false, audio = null;
+  try { mudo = localStorage.getItem("ajzMudo") === "1"; } catch (e) { /* sin almacenamiento */ }
+  function tono(f, dur, cuando, tipo, vol) {
+    var o = audio.createOscillator(), g = audio.createGain(), ini = audio.currentTime + (cuando || 0);
+    o.type = tipo || "triangle"; o.frequency.value = f;
+    g.gain.setValueAtTime(vol || 0.12, ini); g.gain.exponentialRampToValueAtTime(0.001, ini + dur);
+    o.connect(g); g.connect(audio.destination); o.start(ini); o.stop(ini + dur);
+  }
+  function sonar(cual) {
+    if (mudo) return;
+    try {
+      var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      audio = audio || new C(); if (audio.state === "suspended") audio.resume();
+      if (cual === "mover") tono(330, 0.09);
+      else if (cual === "captura") { tono(220, 0.12, 0, "square", 0.08); tono(150, 0.12, 0.05, "square", 0.08); }
+      else if (cual === "jaque") { tono(660, 0.12); tono(880, 0.16, 0.11); }
+      else if (cual === "fin") { tono(523, 0.18); tono(392, 0.18, 0.16); tono(262, 0.3, 0.32); }
+      else tono(740, 0.07, 0, "sine", 0.07);
+    } catch (e) { /* el navegador puede negar el audio */ }
+  }
+
+  /* ---------- Inicio: buscar, retar, en vivo, clasificación ---------- */
+  var btn = $("ajz-buscar"), cancelar = $("ajz-cancelar"), texto = $("ajz-texto"), err = $("ajz-error"), volver = $("ajz-volver-partida");
+  var lista = $("ajz-vivo-lista"), vacio = $("ajz-vivo-vacio");
+  var estado = "nada", miPartida = null, ocupado = false, tInicio = null, vistaTabla = "rank", amigosCargados = false;
+
+  function modoElegido() { var r = document.querySelector('input[name="ajz-modo"]:checked'); return r ? r.value : "sin"; }
   function pintarBoton() {
-    var span = btn.querySelector("span");
     btn.classList.toggle("ajz-buscando", estado === "buscando");
-    btn.disabled = estado === "buscando" || ocupado || !miembro();
-    span.textContent = t(estado === "buscando" ? "Buscando partida…" : "Buscar partida");
-    cancelar.hidden = estado === "nada";
-    cancelar.textContent = t(estado === "partida" ? "Salir de la partida" : "Cancelar");
-    if (!miembro()) texto.textContent = t("Inicia sesión para buscar partida. Las partidas en vivo las puede ver cualquiera.");
+    btn.disabled = estado !== "nada" || ocupado || !miembro;
+    btn.querySelector("span").textContent = t(estado === "buscando" ? "Buscando partida…" : "Buscar partida");
+    cancelar.hidden = estado !== "buscando";
+    volver.hidden = estado !== "partida";
+    $("ajz-modos").disabled = !miembro || estado !== "nada";
+    if (!miembro) texto.textContent = t("Inicia sesión para buscar partida. Las partidas en vivo las puede ver cualquiera.");
     else if (estado === "buscando") texto.textContent = t("Esperando a otro jugador. Mantén esta página abierta.");
     else if (estado === "partida") texto.textContent = t("Ya tienes una partida en curso.");
     else texto.textContent = t("Busca un rival conectado y empieza una partida.");
   }
-
-  function mostrarPartida(p) {
-    enc.hidden = !p;
-    if (!p) return;
-    A.avatarDe(av, p.rival || { nombre: "?" });
-    rivalEl.textContent = t("Rival") + ": " + ((p.rival && p.rival.nombre) || "?") + (p.rival && p.rival.usuario ? " (@" + p.rival.usuario + ")" : "") + " · " + t(p.color === "blancas" ? "juegas con blancas" : "juegas con negras");
+  function pintarRetos(r) {
+    var ul = $("ajz-retos"); ul.replaceChildren();
+    (r.recibidos || []).forEach(function (x) {
+      var li = el("li"); li.append(el("span", null, x.de.nombre + " " + t(x.revancha ? "pide revancha" : "te reta") + " (" + modoTexto(x.modo) + ")"));
+      li.append(boton("btn", t("Aceptar"), function () { responder(x.id, true); }), boton("btn secondary", t("Rechazar"), function () { responder(x.id, false); }));
+      ul.appendChild(li);
+    });
+    (r.enviados || []).forEach(function (x) {
+      var li = el("li"); li.append(el("span", null, t("Esperando a") + " " + x.para.nombre + " (" + modoTexto(x.modo) + ")"));
+      li.append(boton("btn secondary", t("Cancelar"), function () { A.ajedrez("reto_cancelar", { p_id: x.id }).then(consultar); }));
+      ul.appendChild(li);
+    });
   }
-
-  function aplicar(r) {
-    if (!r || !r.ok) { err.textContent = r && r.error ? A.textoErrorR(r) : ""; return; }
-    err.textContent = "";
+  function responder(id, si) {
+    A.ajedrez("reto_responder", { p_id: id, p_acepta: si }).then(function (r) {
+      if (!r || !r.ok) { err.textContent = textoError(r); return consultar(); }
+      if (r.partida) abrir(r.partida.id); else consultar();
+    });
+  }
+  function aplicarEstado(r) {
+    if (!r || !r.ok) { if (r) err.textContent = textoError(r); return; }
+    var antes = estado, esperaba = antes === "buscando" || enviadosAntes > 0;
     estado = r.estado || "nada";
-    mostrarPartida(estado === "partida" ? r.partida : null);
-    pintarBoton();
-    clearInterval(temp); temp = null;
-    if (estado === "buscando") temp = setInterval(function () { A.ajedrezEstado().then(function (x) { aplicar(x); if (x && x.ok && x.estado === "partida") cargarVivo(); }); }, 3000);
+    miPartida = estado === "partida" ? r.partida.id : null;
+    enviadosAntes = (r.enviados || []).length;
+    pintarRetos(r); pintarBoton();
+    $("ajz-tabla-resumen").textContent = "Elo " + r.elo + " · " + r.ganadas + " " + t("ganadas") + " · " + r.empatadas + " " + t("tablas") + " · " + r.perdidas + " " + t("perdidas");
+    if (estado === "partida" && esperaba && !partidaId) abrir(miPartida);
   }
+  var enviadosAntes = 0;
+  function consultar() { return miembro ? A.ajedrez("estado").then(aplicarEstado) : Promise.resolve(); }
 
   btn.addEventListener("click", function () {
     if (btn.disabled) return;
-    ocupado = true; pintarBoton();
-    A.ajedrezBuscar().then(function (r) { ocupado = false; aplicar(r); cargarVivo(); }, function () { ocupado = false; pintarBoton(); });
+    ocupado = true; err.textContent = ""; pintarBoton();
+    A.ajedrez("buscar", { p_modo: modoElegido() }).then(function (r) {
+      ocupado = false;
+      if (!r || !r.ok) { err.textContent = textoError(r); return pintarBoton(); }
+      estado = r.estado; pintarBoton();
+      if (estado === "partida") abrir(r.partida.id);
+    }, function () { ocupado = false; pintarBoton(); });
   });
   cancelar.addEventListener("click", function () {
-    ocupado = true;
-    A.ajedrezCancelar().then(function (r) { ocupado = false; if (r && r.ok) { estado = "nada"; mostrarPartida(null); clearInterval(temp); err.textContent = ""; pintarBoton(); cargarVivo(); } else aplicar(r); });
+    A.ajedrez("cancelar").then(function (r) { if (r && r.ok) { estado = "nada"; err.textContent = ""; pintarBoton(); } else err.textContent = textoError(r); });
+  });
+  volver.addEventListener("click", function () { if (miPartida) abrir(miPartida); });
+
+  function cargarAmigos() {
+    if (amigosCargados || !miembro) return;
+    amigosCargados = true;
+    A.chatAmigos().then(function (r) {
+      var fs = r && r.ok ? r.amigos : [];
+      if (!fs.length) return;
+      fs.forEach(function (a) { var o = el("option", null, a.nombre + (a.usuario ? " (@" + a.usuario + ")" : "")); o.value = a.id; $("ajz-amigo").appendChild(o); });
+      $("ajz-retar").hidden = false;
+    });
+  }
+  $("ajz-retar-btn").addEventListener("click", function () {
+    var msg = $("ajz-retar-msg");
+    A.ajedrez("retar", { p_usuario: $("ajz-amigo").value, p_modo: modoElegido() }).then(function (r) {
+      msg.textContent = r && r.ok ? t("Reto enviado. Se cancela solo en 10 minutos.") : textoError(r);
+      consultar();
+    });
   });
 
-  function jugador(u) {
-    var j = el("div", "ajz-jug"), a = el("span", "ajz-av");
-    A.avatarDe(a, u);
-    j.append(a, el("span", "ajz-nombre", u.nombre));
-    return j;
-  }
+  function avatar(u) { var a = el("span", "ajz-av"); A.avatarDe(a, u); return a; }
+  function jugadorFila(u) { var j = el("span", "ajz-jug"); j.append(avatar(u), el("span", "ajz-nombre", u.nombre)); return j; }
   function cargarVivo() {
-    return A.ajedrezEnVivo().then(function (r) {
+    return A.ajedrez("en_vivo").then(function (r) {
       if (!r || !r.ok) return;
       lista.replaceChildren();
       var ps = r.partidas || [];
       vacio.hidden = ps.length > 0;
       ps.forEach(function (p) {
-        var li = el("li", "ajz-fila");
-        li.append(el("span", "ajz-vivo-punto"), jugador(p.blancas), el("span", "ajz-vs-sep", "vs"), jugador(p.negras));
-        li.setAttribute("aria-label", p.blancas.nombre + " vs " + p.negras.nombre);
-        lista.appendChild(li);
+        var li = el("li"), b = boton("ajz-fila", null, function () { abrir(p.id); });
+        b.append(el("span", "ajz-vivo-punto"), jugadorFila(p.blancas), el("span", "ajz-vs-sep", "vs"), jugadorFila(p.negras), el("span", "ajz-vs-sep", modoTexto(p.modo)));
+        b.setAttribute("aria-label", t("Ver partida") + ": " + p.blancas.nombre + " vs " + p.negras.nombre);
+        li.appendChild(b); lista.appendChild(li);
       });
     });
   }
+  function cargarTabla() {
+    var ol = $("ajz-rank"), modo = vistaTabla;
+    var pet = modo === "rank" ? A.ajedrez("ranking") : A.ajedrez("historial");
+    pet.then(function (r) {
+      if (modo !== vistaTabla) return;
+      ol.replaceChildren();
+      if (!r || !r.ok) return void ol.appendChild(el("li", "nota", textoError(r)));
+      var filas = modo === "rank" ? r.jugadores : r.partidas;
+      if (!filas.length) return void ol.appendChild(el("li", "nota", t(modo === "rank" ? "Todavía nadie ha terminado una partida." : "Todavía no has terminado ninguna partida.")));
+      filas.forEach(function (x, i) {
+        var li = el("li", "ajz-rfila");
+        if (modo === "rank") li.append(el("span", "ajz-pos", (i + 1) + "."), jugadorFila(x), el("span", "ajz-dato", x.ganadas + "/" + x.empatadas + "/" + x.perdidas), el("strong", null, x.elo));
+        else {
+          var res = x.resultado === "gana" ? "Victoria" : x.resultado === "pierde" ? "Derrota" : x.resultado === "tablas" ? "Tablas" : "Sin resultado";
+          li.append(el("strong", "ajz-res ajz-res-" + (x.resultado || "nada"), t(res)), el("span", "ajz-jug", "vs " + x.rival.nombre),
+            el("span", "ajz-dato", t(MOTIVO[x.motivo] || "") ), el("span", "ajz-dato", x.delta == null ? "" : (x.delta > 0 ? "+" : "") + x.delta));
+        }
+        ol.appendChild(li);
+      });
+    });
+  }
+  function elegirTabla(v) {
+    vistaTabla = v;
+    $("ajz-tab-rank").setAttribute("aria-pressed", String(v === "rank"));
+    $("ajz-tab-hist").setAttribute("aria-pressed", String(v === "hist"));
+    cargarTabla();
+  }
+  $("ajz-tab-rank").addEventListener("click", function () { elegirTabla("rank"); });
+  $("ajz-tab-hist").addEventListener("click", function () { elegirTabla("hist"); });
+  $("ajz-tab-hist").hidden = !miembro;
 
-  pintarBoton();
-  cargarVivo();
-  vivoTemp = setInterval(function () { if (!document.hidden) cargarVivo(); }, 8000);
-  if (miembro()) A.ajedrezEstado().then(aplicar);
-  window.addEventListener("pagehide", function () { clearInterval(temp); clearInterval(vivoTemp); });
+  var vueltas = 0;
+  function cicloInicio() {
+    clearTimeout(tInicio);
+    if (partidaId) return;
+    tInicio = setTimeout(function () {
+      vueltas++;
+      var pasos = [];
+      if (!document.hidden) { pasos.push(consultar()); if (vueltas % 3 === 0 && !partidaId) pasos.push(cargarVivo()); }
+      Promise.all(pasos).then(cicloInicio, cicloInicio);
+    }, 3000);
+  }
+
+  /* ---------- Partida ---------- */
+  var tablero = $("ajz-tablero"), corona = $("ajz-corona"), chat = $("ajz-chat"), jerr = $("ajz-jerror");
+  var partidaId = null, P = null, avatares = {}, sel = null, chatUltimo = 0, tJuego = null, tReloj = null, recibido = 0, enviando = false, casillas = [], serie = 0, confirmarAb = null;
+
+  function fenTablero(fen) {
+    var b = [];
+    fen.split(" ")[0].split("").forEach(function (c) { if (c === "/") return; if (/[1-8]/.test(c)) for (var i = 0; i < +c; i++) b.push("."); else b.push(c); });
+    return b;
+  }
+  function nombreCasilla(i) { return "abcdefgh"[i % 8] + (8 - Math.floor(i / 8)); }
+  function girado() { return P && P.color === "negras"; }
+
+  function construirTablero() {
+    tablero.replaceChildren(); casillas = [];
+    for (var v = 0; v < 64; v++) {
+      var i = girado() ? 63 - v : v, f = i % 8, r = Math.floor(i / 8);
+      var c = boton("ajz-c " + ((f + r) % 2 ? "osc" : "cla"), null, (function (n) { return function () { tocar(n); }; })(i));
+      c.dataset.n = nombreCasilla(i);
+      if (v % 8 === 0) c.dataset.fila = 8 - r;
+      if (v >= 56) c.dataset.col = "abcdefgh"[f];
+      casillas[i] = c; tablero.appendChild(c);
+    }
+  }
+  function pintarTablero() {
+    var b = fenTablero(P.fen), ult = P.jugadas[P.jugadas.length - 1], turnoW = P.turno === "blancas";
+    var destinos = sel == null ? [] : P.legales.filter(function (m) { return m.slice(0, 2) === nombreCasilla(sel); }).map(function (m) { return m.slice(2, 4); });
+    casillas.forEach(function (c, i) {
+      var pz = b[i], n = nombreCasilla(i);
+      if (c.dataset.pz !== pz) { c.replaceChildren(); if (pz !== ".") c.appendChild(window.AjedrezPiezas.crear(pz)); c.dataset.pz = pz; }
+      c.classList.toggle("ult", !!ult && (ult.slice(0, 2) === n || ult.slice(2, 4) === n));
+      c.classList.toggle("sel", sel === i);
+      c.classList.toggle("destino", destinos.indexOf(n) >= 0 && pz === ".");
+      c.classList.toggle("presa", destinos.indexOf(n) >= 0 && pz !== ".");
+      c.classList.toggle("jaque", P.jaque && pz === (turnoW ? "K" : "k"));
+      c.setAttribute("aria-label", n + (pz === "." ? "" : ", " + t(NOMBRE[pz.toLowerCase()]) + " " + t(pz === pz.toUpperCase() ? "blanco" : "negro")) + (destinos.indexOf(n) >= 0 ? ", " + t("destino posible") : ""));
+    });
+  }
+  function tocar(i) {
+    if (!P || enviando || !P.legales.length) return;
+    var n = nombreCasilla(i);
+    if (sel != null) {
+      var ms = P.legales.filter(function (m) { return m.slice(0, 2) === nombreCasilla(sel) && m.slice(2, 4) === n; });
+      if (ms.length) { if (ms.length > 1) return pedirCorona(ms[0].slice(0, 4)); return jugar(ms[0]); }
+    }
+    sel = sel !== i && P.legales.some(function (m) { return m.slice(0, 2) === n; }) ? i : null;
+    pintarTablero();
+  }
+  function pedirCorona(base) {
+    corona.replaceChildren(); corona.hidden = false;
+    ["q", "r", "b", "n"].forEach(function (l) {
+      var b = boton("ajz-corona-op", null, function () { corona.hidden = true; jugar(base + l); });
+      b.appendChild(window.AjedrezPiezas.crear(P.color === "blancas" ? l.toUpperCase() : l)); b.setAttribute("aria-label", t(NOMBRE[l]));
+      corona.appendChild(b);
+    });
+    corona.appendChild(boton("btn secondary", t("Cancelar"), function () { corona.hidden = true; }));
+  }
+  function jugar(uci) {
+    enviando = true; sel = null; jerr.textContent = "";
+    var id = partidaId;
+    A.ajedrez("mover", { p_id: id, p_uci: uci }).then(function (r) {
+      enviando = false;
+      if (id !== partidaId) return;
+      if (!r || !r.ok) { jerr.textContent = textoError(r); pintarTablero(); return; }
+      recibir(r.partida);
+    }, function () { enviando = false; });
+  }
+
+  function reloj(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function pintarRelojes() {
+    if (!P || !P.reloj) return;
+    var pasado = P.estado === "en_curso" ? performance.now() - recibido : 0;
+    document.querySelectorAll(".ajz-reloj").forEach(function (n) {
+      var color = n.dataset.color, ms = P.reloj[color] - (P.turno === color ? pasado : 0);
+      n.textContent = reloj(ms);
+      n.classList.toggle("activo", P.estado === "en_curso" && P.turno === color);
+      n.classList.toggle("poco", ms < 20000);
+    });
+  }
+  function pintarJugador(caja, color) {
+    var u = P[color];
+    var firma = [u.id, u.elo, P.modo].join("|");
+    if (caja.dataset.firma !== firma) {
+      caja.replaceChildren(); caja.dataset.firma = firma;
+      var d = el("span", "ajz-datos");
+      d.append(el("strong", null, u.nombre), el("span", "ajz-dato", t(color === "blancas" ? "Blancas" : "Negras") + " · Elo " + u.elo));
+      caja.append(avatar({ nombre: u.nombre, usuario: u.usuario, avatar: avatares[u.id] }), d);
+      if (P.reloj) { var r = el("span", "ajz-reloj"); r.dataset.color = color; caja.appendChild(r); }
+    }
+  }
+  function textoEstado() {
+    if (P.estado === "en_curso") {
+      if (!P.color) return t(P.turno === "blancas" ? "Juegan las blancas" : "Juegan las negras") + (P.jaque ? " · " + t("jaque") : "");
+      return t(P.turno === P.color ? "Tu turno" : "Turno del rival") + (P.jaque ? " · " + t("jaque") : "");
+    }
+    var res = P.resultado;
+    var cab = !res ? t("Partida cerrada") : res === "1/2-1/2" ? t("Tablas") :
+      P.color ? t((res === "1-0") === (P.color === "blancas") ? "Ganaste" : "Perdiste") : t(res === "1-0" ? "Ganan las blancas" : "Ganan las negras");
+    var d = P.color === "blancas" ? P.delta_blancas : P.color === "negras" ? P.delta_negras : null;
+    return cab + " — " + t(MOTIVO[P.motivo] || "") + (d == null ? "" : " · Elo " + (d > 0 ? "+" : "") + d);
+  }
+  function recibir(p) {
+    var antes = P;
+    ["blancas", "negras"].forEach(function (c) { if (p[c].avatar !== undefined) avatares[p[c].id] = p[c].avatar; });
+    // una respuesta atrasada no puede deshacer una jugada ya pintada
+    if (antes && antes.id === p.id && (p.jugadas.length < antes.jugadas.length || (antes.estado === "terminada" && p.estado === "en_curso"))) return;
+    P = p; recibido = performance.now();
+    if (!antes) construirTablero();
+    var nuevas = antes && p.jugadas.length > antes.jugadas.length;
+    if (nuevas) {
+      sel = null; corona.hidden = true;
+      var u = p.jugadas[p.jugadas.length - 1], idx = (8 - +u[3]) * 8 + "abcdefgh".indexOf(u[2]);
+      sonar(p.jaque ? "jaque" : fenTablero(antes.fen)[idx] !== "." ? "captura" : "mover");
+    }
+    if (antes && antes.estado === "en_curso" && p.estado === "terminada") sonar("fin");
+    var abajo = girado() ? "negras" : "blancas";
+    pintarJugador($("ajz-abajo"), abajo); pintarJugador($("ajz-arriba"), abajo === "blancas" ? "negras" : "blancas");
+    pintarTablero(); pintarRelojes();
+    $("ajz-estado").textContent = textoEstado();
+    var juego = p.estado === "en_curso" && !!p.color;
+    $("ajz-tablas").hidden = !juego; $("ajz-abandonar").hidden = !juego;
+    $("ajz-tablas").disabled = !!p.oferta;
+    $("ajz-tablas").textContent = t(p.oferta && p.oferta === p.color ? "Tablas ofrecidas" : "Ofrecer tablas");
+    $("ajz-oferta").hidden = !(juego && p.oferta && p.oferta !== p.color);
+    $("ajz-revancha").hidden = !(p.estado === "terminada" && p.color);
+    var ol = $("ajz-jugadas");
+    if (ol.dataset.n !== String(p.jugadas.length)) {
+      ol.dataset.n = p.jugadas.length; ol.replaceChildren();
+      for (var i = 0; i < p.jugadas.length; i += 2) {
+        var li = el("li");
+        [p.jugadas[i], p.jugadas[i + 1]].forEach(function (m) { if (m) li.appendChild(el("span", null, m.slice(0, 2) + "–" + m.slice(2, 4) + (m[4] ? "=" + m[4].toUpperCase() : ""))); });
+        ol.appendChild(li);
+      }
+      ol.scrollTop = ol.scrollHeight;
+    }
+  }
+  function pintarChat(ms, primera) {
+    var abajo = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40, ajeno = false;
+    ms.forEach(function (m) {
+      if (m.id <= chatUltimo) return;
+      chatUltimo = m.id;
+      var li = el("li", m.tipo === "emoji" ? "emoji" : null);
+      li.append(el("b", null, m.nombre + (m.rol === "espectador" ? " (" + t("mirando") + ")" : "") + ": "), el("span", null, m.texto));
+      chat.appendChild(li); if (!m.mio) ajeno = true;
+    });
+    if (abajo || primera) chat.scrollTop = chat.scrollHeight;
+    if (ajeno && !primera) sonar("msg");
+  }
+  function pedir() {
+    var id = partidaId, yo = serie, primera = !P;
+    var falta = !P || !(P.blancas.id in avatares) || !(P.negras.id in avatares);
+    return A.ajedrez("ver", { p_id: id, p_chat: chatUltimo, p_av: falta }).then(function (r) {
+      if (yo !== serie) return;
+      if (!r || !r.ok) { jerr.textContent = textoError(r); return; }
+      recibir(r.partida); pintarChat(r.chat || [], primera);
+    });
+  }
+  function cicloJuego() {
+    var yo = serie;
+    clearTimeout(tJuego);
+    var seguir = function () {
+      if (yo !== serie) return;
+      // terminada: se sigue mirando, más despacio, por el chat
+      tJuego = setTimeout(cicloJuego, !P || P.estado !== "en_curso" ? 4000 : P.color ? 1500 : 2500);
+    };
+    if (document.hidden) return seguir();
+    pedir().then(seguir, seguir);
+  }
+  function abrir(id) {
+    if (partidaId === id) return;
+    serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false;
+    clearTimeout(tInicio); clearInterval(tReloj);
+    chat.replaceChildren(); tablero.replaceChildren(); $("ajz-jugadas").replaceChildren(); delete $("ajz-jugadas").dataset.n;
+    ["ajz-arriba", "ajz-abajo"].forEach(function (i) { $(i).replaceChildren(); delete $(i).dataset.firma; });
+    $("ajz-estado").textContent = t("Cargando…"); jerr.textContent = ""; corona.hidden = true;
+    ["ajz-tablas", "ajz-abandonar", "ajz-revancha", "ajz-oferta"].forEach(function (i) { $(i).hidden = true; });
+    $("ajz-form").hidden = !miembro; $("ajz-emojis").hidden = !miembro;
+    $("ajz-inicio").hidden = true; $("ajz-juego").hidden = false;
+    try { history.replaceState(null, "", "#partida=" + id); } catch (e) { /* nada */ }
+    tReloj = setInterval(pintarRelojes, 200);
+    cicloJuego();
+  }
+  function cerrar() {
+    serie++; partidaId = null; P = null;
+    clearTimeout(tJuego); clearInterval(tReloj);
+    $("ajz-juego").hidden = true; $("ajz-inicio").hidden = false;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* nada */ }
+    consultar(); cargarVivo(); cargarTabla(); cargarAmigos(); cicloInicio();
+  }
+  function accion(a) {
+    var id = partidaId;
+    A.ajedrez("accion", { p_id: id, p_accion: a }).then(function (r) {
+      if (id !== partidaId) return;
+      if (!r || !r.ok) { jerr.textContent = textoError(r); return; }
+      jerr.textContent = ""; recibir(r.partida);
+    });
+  }
+  $("ajz-salir").addEventListener("click", cerrar);
+  $("ajz-tablas").addEventListener("click", function () { accion("tablas_ofrecer"); });
+  $("ajz-t-si").addEventListener("click", function () { accion("tablas_aceptar"); });
+  $("ajz-t-no").addEventListener("click", function () { accion("tablas_rechazar"); });
+  $("ajz-abandonar").addEventListener("click", function () {
+    var b = $("ajz-abandonar");
+    if (confirmarAb) { clearTimeout(confirmarAb); confirmarAb = null; b.textContent = t("Abandonar"); return accion("abandonar"); }
+    b.textContent = t("¿Seguro? Toca otra vez");
+    confirmarAb = setTimeout(function () { confirmarAb = null; b.textContent = t("Abandonar"); }, 3000);
+  });
+  $("ajz-revancha").addEventListener("click", function () {
+    A.ajedrez("revancha", { p_id: partidaId }).then(function (r) {
+      if (!r || !r.ok) { jerr.textContent = textoError(r); return; }
+      if (r.partida) abrir(r.partida.id);
+      else { jerr.textContent = ""; $("ajz-estado").textContent = t("Revancha propuesta. Espera a tu rival."); esperarRevancha(partidaId, serie); }
+    });
+  });
+  // Quien pidió la revancha salta a la partida nueva cuando el rival la acepta
+  function esperarRevancha(id, yo) {
+    setTimeout(function () {
+      if (yo !== serie) return;
+      A.ajedrez("estado").then(function (r) {
+        if (yo !== serie) return;
+        if (r && r.ok && r.estado === "partida") return abrir(r.partida.id);
+        if (r && r.ok && r.enviados.some(function (x) { return x.revancha; })) esperarRevancha(id, yo);
+      });
+    }, 2500);
+  }
+  function enviar(txt, tipo) {
+    return A.ajedrez("chat", { p_id: partidaId, p_texto: txt, p_tipo: tipo }).then(function (r) {
+      if (!r || !r.ok) { jerr.textContent = textoError(r); return false; }
+      jerr.textContent = ""; pedir(); return true;
+    });
+  }
+  ["👏", "😮", "🔥", "😂", "👍", "😢", "🤝", "😎"].forEach(function (e) {
+    var b = boton("ajz-emoji", e, function () { enviar(e, "emoji"); }); b.setAttribute("aria-label", t("Reaccionar") + " " + e);
+    $("ajz-emojis").appendChild(b);
+  });
+  $("ajz-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var v = $("ajz-msg").value.trim(); if (!v) return;
+    enviar(v, "texto").then(function (ok) { if (ok) $("ajz-msg").value = ""; });
+  });
+  function pintarSonido() { var b = $("ajz-sonido"); b.setAttribute("aria-pressed", String(!mudo)); b.textContent = t(mudo ? "Sin sonido" : "Sonido activado"); }
+  $("ajz-sonido").addEventListener("click", function () {
+    mudo = !mudo; try { localStorage.setItem("ajzMudo", mudo ? "1" : "0"); } catch (e) { /* nada */ }
+    pintarSonido(); sonar("mover");
+  });
+
+  pintarSonido(); pintarBoton();
+  var m = location.hash.match(/^#partida=([0-9a-f-]{36})$/i);
+  if (m) abrir(m[1]);
+  else { cargarVivo(); cargarTabla(); cargarAmigos(); consultar(); cicloInicio(); }
+  window.addEventListener("pagehide", function () { clearTimeout(tInicio); clearTimeout(tJuego); clearInterval(tReloj); });
 })();

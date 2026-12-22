@@ -981,10 +981,16 @@
     guardarDescripcion: guardarDescripcion,
     listaUsuarios: listaUsuarios,
     // Ajedrez: buscar partida (emparejamiento) y partidas en vivo
-    ajedrezBuscar: function () { return conSesion("ajedrez_buscar", {}); },
-    ajedrezEstado: function () { return conSesion("ajedrez_estado", {}); },
-    ajedrezCancelar: function () { return conSesion("ajedrez_cancelar", {}); },
-    ajedrezEnVivo: function () { var s = leerSesion(); return rpc("ajedrez_en_vivo", { p_token: s ? s.token : null }); },
+    // Ajedrez: ver, en vivo y ranking sirven también para invitados; el resto exige sesión
+    ajedrez: function (accion, args) {
+      if (accion === "ver" || accion === "en_vivo" || accion === "ranking") {
+        var s = leerSesion(), a = { p_token: s ? s.token : null };
+        Object.keys(args || {}).forEach(function (k) { a[k] = args[k]; });
+        return rpc("ajedrez_" + accion, a);
+      }
+      return conSesion("ajedrez_" + accion, args || {});
+    },
+    ajedrezResumen: function (usuario) { return rpc("ajedrez_resumen", { p_usuario: usuario }); },
     estadosUsuarios: estadosUsuarios,
     miVisibilidad: miVisibilidad,
     guardarEstado: guardarEstado,

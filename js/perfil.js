@@ -177,6 +177,20 @@
     });
     caja.hidden = !caja.children.length;
   }
+  // Línea de ajedrez bajo el nombre (solo si la persona ha terminado alguna partida)
+  var ajedrezDe = null;
+  function pintarAjedrez(usuario) {
+    if (!usuario || ajedrezDe === usuario || !A.ajedrezResumen) return;
+    ajedrezDe = usuario;
+    A.ajedrezResumen(usuario).then(function (r) {
+      var viejo = document.getElementById("perfil-ajedrez"); if (viejo) viejo.remove();
+      if (!r || !r.ok || !(r.ganadas + r.empatadas + r.perdidas)) return;
+      var p = document.createElement("p"); p.id = "perfil-ajedrez"; p.className = "perfil-usuario";
+      p.textContent = t("Ajedrez:") + " Elo " + r.elo + " · " + r.ganadas + " " + t("ganadas") + " · " + r.empatadas + " " + t("tablas") + " · " + r.perdidas + " " + t("perdidas");
+      $("perfil-usuario").after(p);
+    });
+  }
+
   function pintar(r) {
     var p = r.perfil; idPerfil = p.id; nombrePerfil = p.nombre; perfilActual = p;
     $("perfil-cab").hidden = false;
@@ -187,6 +201,7 @@
     var ir = A.iconoRol && A.iconoRol(p); if (ir) hn.appendChild(ir);
     if (p.mejor && A.iconoMejor) hn.appendChild(A.iconoMejor());
     $("perfil-usuario").textContent = p.usuario ? "@" + p.usuario : "";
+    pintarAjedrez(p.usuario);
     var on = p.estado === "online";
     $("perfil-punto").hidden = !on;
     var e = $("perfil-estado"); e.textContent = on ? t("En línea") : ""; e.hidden = !on; e.classList.toggle("online", on);

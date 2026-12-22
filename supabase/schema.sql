@@ -5371,8 +5371,244 @@ revoke all on function public.id_de_usuario(text) from public, anon, authenticat
 grant execute on function public.id_de_usuario(text) to anon, authenticated;
 
 -- ============================================================
--- Ajedrez: buscar partida (emparejamiento) y lista de partidas en vivo
--- (el tablero y las jugadas se añadirán después; por ahora se empareja y se listan las partidas)
+-- ---------- Motor de ajedrez (reglas) en SQL: el servidor valida cada jugada ----------
+-- Tablero: 64 caracteres (como el FEN, de la fila 8 a la 1; mayúsculas = blancas, '.' = vacío). Casilla = fila*8 + columna.
+create or replace function privado.ajz_casilla(s text) returns int language sql immutable set search_path = '' as $$
+  select (8 - substr(s, 2, 1)::int) * 8 + ascii(substr(s, 1, 1)) - 97;
+$$;
+create or replace function privado.ajz_nombre(sq int) returns text language sql immutable set search_path = '' as $$
+  select chr(97 + sq % 8) || (8 - sq / 8)::text;
+$$;
+create or replace function privado.ajz_tablero(fen text) returns text language plpgsql immutable set search_path = '' as $$
+declare col text := split_part(fen, ' ', 1); i int; ch text; res text := '';
+begin
+  for i in 1..length(col) loop
+    ch := substr(col, i, 1);
+    if ch = '/' then continue;
+    elsif ch ~ '[1-8]' then res := res || repeat('.', ch::int);
+    else res := res || ch; end if;
+  end loop;
+  return res;
+end $$;
+create or replace function privado.ajz_colocacion(b text) returns text language plpgsql immutable set search_path = '' as $$
+declare r int; c int; res text := ''; vac int; ch text;
+begin
+  for r in 0..7 loop
+    vac := 0;
+    for c in 0..7 loop
+      ch := substr(b, r * 8 + c + 1, 1);
+      if ch = '.' then vac := vac + 1;
+      else if vac > 0 then res := res || vac::text; vac := 0; end if; res := res || ch; end if;
+    end loop;
+    if vac > 0 then res := res || vac::text; end if;
+    if r < 7 then res := res || '/'; end if;
+  end loop;
+  return res;
+end $$;
+
+-- ¿Está la casilla sq atacada por el color «por» ('w' o 'b')?
+create or replace function privado.ajz_ataca(b text, sq int, por text) returns boolean language plpgsql immutable set search_path = '' as $$
+declare
+  f int := sq % 8; r int := sq / 8; nf int; nr int; c text; d int[];
+  bl boolean := (por = 'w');
+  pP text := case when bl then 'P' else 'p' end; pN text := case when bl then 'N' else 'n' end;
+  pB text := case when bl then 'B' else 'b' end; pR text := case when bl then 'R' else 'r' end;
+  pQ text := case when bl then 'Q' else 'q' end; pK text := case when bl then 'K' else 'k' end;
+begin
+  nr := case when bl then r + 1 else r - 1 end;
+  if nr between 0 and 7 then
+    if f > 0 and substr(b, nr * 8 + f, 1) = pP then return true; end if;
+    if f < 7 and substr(b, nr * 8 + f + 2, 1) = pP then return true; end if;
+  end if;
+  foreach d slice 1 in array array[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]] loop
+    nf := f + d[1]; nr := r + d[2];
+    if nf between 0 and 7 and nr between 0 and 7 and substr(b, nr * 8 + nf + 1, 1) = pN then return true; end if;
+  end loop;
+  foreach d slice 1 in array array[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]] loop
+    nf := f + d[1]; nr := r + d[2];
+    if nf between 0 and 7 and nr between 0 and 7 and substr(b, nr * 8 + nf + 1, 1) = pK then return true; end if;
+  end loop;
+  foreach d slice 1 in array array[[1,0],[-1,0],[0,1],[0,-1]] loop
+    nf := f + d[1]; nr := r + d[2];
+    while nf between 0 and 7 and nr between 0 and 7 loop
+      c := substr(b, nr * 8 + nf + 1, 1);
+      if c <> '.' then if c = pR or c = pQ then return true; end if; exit; end if;
+      nf := nf + d[1]; nr := nr + d[2];
+    end loop;
+  end loop;
+  foreach d slice 1 in array array[[1,1],[1,-1],[-1,1],[-1,-1]] loop
+    nf := f + d[1]; nr := r + d[2];
+    while nf between 0 and 7 and nr between 0 and 7 loop
+      c := substr(b, nr * 8 + nf + 1, 1);
+      if c <> '.' then if c = pB or c = pQ then return true; end if; exit; end if;
+      nf := nf + d[1]; nr := nr + d[2];
+    end loop;
+  end loop;
+  return false;
+end $$;
+
+-- Jugadas pseudo-legales (sin comprobar que el propio rey quede en jaque)
+create or replace function privado.ajz_pseudo(b text, turno text, enroque text, ep int)
+returns table(frm int, dst int, promo text) language plpgsql immutable set search_path = '' as $$
+declare
+  sq int; pz text; lp text; f int; r int; d int[]; nf int; nr int; c text; t int; dir int; ini int; fin int; df int; pr text;
+  blancas boolean := (turno = 'w'); rival text := case when turno = 'w' then 'b' else 'w' end;
+begin
+  for sq in 0..63 loop
+    pz := substr(b, sq + 1, 1);
+    if pz = '.' or (pz = upper(pz)) <> blancas then continue; end if;
+    lp := lower(pz); f := sq % 8; r := sq / 8;
+    if lp = 'p' then
+      dir := case when blancas then -1 else 1 end; ini := case when blancas then 6 else 1 end; fin := case when blancas then 0 else 7 end;
+      nr := r + dir;
+      if nr between 0 and 7 and substr(b, nr * 8 + f + 1, 1) = '.' then
+        if nr = fin then
+          foreach pr in array array['q','r','b','n'] loop frm := sq; dst := nr * 8 + f; promo := pr; return next; end loop;
+        else
+          frm := sq; dst := nr * 8 + f; promo := ''; return next;
+          if r = ini and substr(b, (nr + dir) * 8 + f + 1, 1) = '.' then frm := sq; dst := (nr + dir) * 8 + f; promo := ''; return next; end if;
+        end if;
+      end if;
+      foreach df in array array[-1, 1] loop
+        nf := f + df;
+        if nf between 0 and 7 and nr between 0 and 7 then
+          t := nr * 8 + nf; c := substr(b, t + 1, 1);
+          if (c <> '.' and (c = upper(c)) <> blancas) or (c = '.' and t = ep) then
+            if nr = fin then
+              foreach pr in array array['q','r','b','n'] loop frm := sq; dst := t; promo := pr; return next; end loop;
+            else frm := sq; dst := t; promo := ''; return next; end if;
+          end if;
+        end if;
+      end loop;
+    elsif lp in ('n', 'k') then
+      foreach d slice 1 in array (case when lp = 'n' then array[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]
+                                       else array[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]] end) loop
+        nf := f + d[1]; nr := r + d[2];
+        if nf between 0 and 7 and nr between 0 and 7 then
+          c := substr(b, nr * 8 + nf + 1, 1);
+          if c = '.' or (c = upper(c)) <> blancas then frm := sq; dst := nr * 8 + nf; promo := ''; return next; end if;
+        end if;
+      end loop;
+      if lp = 'k' then
+        if blancas and sq = 60 and not privado.ajz_ataca(b, 60, rival) then
+          if enroque like '%K%' and substr(b, 62, 2) = '..' and substr(b, 64, 1) = 'R' and not privado.ajz_ataca(b, 61, rival) and not privado.ajz_ataca(b, 62, rival) then frm := 60; dst := 62; promo := ''; return next; end if;
+          if enroque like '%Q%' and substr(b, 58, 3) = '...' and substr(b, 57, 1) = 'R' and not privado.ajz_ataca(b, 59, rival) and not privado.ajz_ataca(b, 58, rival) then frm := 60; dst := 58; promo := ''; return next; end if;
+        elsif not blancas and sq = 4 and not privado.ajz_ataca(b, 4, rival) then
+          if enroque like '%k%' and substr(b, 6, 2) = '..' and substr(b, 8, 1) = 'r' and not privado.ajz_ataca(b, 5, rival) and not privado.ajz_ataca(b, 6, rival) then frm := 4; dst := 6; promo := ''; return next; end if;
+          if enroque like '%q%' and substr(b, 2, 3) = '...' and substr(b, 1, 1) = 'r' and not privado.ajz_ataca(b, 3, rival) and not privado.ajz_ataca(b, 2, rival) then frm := 4; dst := 2; promo := ''; return next; end if;
+        end if;
+      end if;
+    else
+      foreach d slice 1 in array (case when lp = 'r' then array[[1,0],[-1,0],[0,1],[0,-1]]
+                                       when lp = 'b' then array[[1,1],[1,-1],[-1,1],[-1,-1]]
+                                       else array[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]] end) loop
+        nf := f + d[1]; nr := r + d[2];
+        while nf between 0 and 7 and nr between 0 and 7 loop
+          c := substr(b, nr * 8 + nf + 1, 1);
+          if c = '.' then frm := sq; dst := nr * 8 + nf; promo := ''; return next;
+          else
+            if (c = upper(c)) <> blancas then frm := sq; dst := nr * 8 + nf; promo := ''; return next; end if;
+            exit;
+          end if;
+          nf := nf + d[1]; nr := nr + d[2];
+        end loop;
+      end loop;
+    end if;
+  end loop;
+end $$;
+
+-- Aplica una jugada al tablero (captura al paso, enroque y coronación incluidos)
+create or replace function privado.ajz_aplicar(b text, frm int, dst int, promo text, ep int)
+returns text language plpgsql immutable set search_path = '' as $$
+declare pz text := substr(b, frm + 1, 1); nb text := b; torre text;
+begin
+  nb := overlay(nb placing '.' from frm + 1 for 1);
+  if lower(pz) = 'p' and dst = ep and frm % 8 <> dst % 8 and substr(b, dst + 1, 1) = '.' then
+    nb := overlay(nb placing '.' from (frm / 8) * 8 + dst % 8 + 1 for 1);
+  end if;
+  if lower(pz) = 'k' and abs(dst - frm) = 2 then
+    torre := case when pz = 'K' then 'R' else 'r' end;
+    if dst > frm then
+      nb := overlay(nb placing '.' from frm + 4 for 1); nb := overlay(nb placing torre from frm + 2 for 1);
+    else
+      nb := overlay(nb placing '.' from frm - 3 for 1); nb := overlay(nb placing torre from frm for 1);
+    end if;
+  end if;
+  if promo is not null and promo <> '' then pz := case when pz = upper(pz) then upper(promo) else lower(promo) end; end if;
+  return overlay(nb placing pz from dst + 1 for 1);
+end $$;
+
+-- Jugadas legales de una posición (FEN) en notación de coordenadas: «e2e4», «e7e8q»
+create or replace function privado.ajz_legales(fen text) returns text[] language plpgsql immutable set search_path = '' as $$
+declare
+  b text := privado.ajz_tablero(fen); turno text := split_part(fen, ' ', 2); enr text := split_part(fen, ' ', 3);
+  ep int := case when split_part(fen, ' ', 4) = '-' then -1 else privado.ajz_casilla(split_part(fen, ' ', 4)) end;
+  m record; nb text; rey int; res text[] := '{}';
+begin
+  for m in select * from privado.ajz_pseudo(b, turno, enr, ep) loop
+    nb := privado.ajz_aplicar(b, m.frm, m.dst, m.promo, ep);
+    rey := position(case when turno = 'w' then 'K' else 'k' end in nb) - 1;
+    if not privado.ajz_ataca(nb, rey, case when turno = 'w' then 'b' else 'w' end) then
+      res := res || (privado.ajz_nombre(m.frm) || privado.ajz_nombre(m.dst) || m.promo);
+    end if;
+  end loop;
+  return res;
+end $$;
+
+create or replace function privado.ajz_en_jaque(fen text) returns boolean language plpgsql immutable set search_path = '' as $$
+declare b text := privado.ajz_tablero(fen); turno text := split_part(fen, ' ', 2);
+begin
+  return privado.ajz_ataca(b, position(case when turno = 'w' then 'K' else 'k' end in b) - 1, case when turno = 'w' then 'b' else 'w' end);
+end $$;
+
+-- Aplica una jugada UCI a un FEN; devuelve el FEN nuevo o NULL si no es legal
+create or replace function privado.ajz_mover(fen text, uci text) returns text language plpgsql immutable set search_path = '' as $$
+declare
+  b text := privado.ajz_tablero(fen); turno text := split_part(fen, ' ', 2); enr text := split_part(fen, ' ', 3);
+  ep int := case when split_part(fen, ' ', 4) = '-' then -1 else privado.ajz_casilla(split_part(fen, ' ', 4)) end;
+  half int := split_part(fen, ' ', 5)::int; jug int := split_part(fen, ' ', 6)::int;
+  frm int; dst int; promo text; pz text; nenr text; nep int := -1; capt boolean; nb text;
+begin
+  if uci !~ '^[a-h][1-8][a-h][1-8][qrbnQRBN]?$' then return null; end if;
+  frm := privado.ajz_casilla(substr(uci, 1, 2)); dst := privado.ajz_casilla(substr(uci, 3, 2));
+  promo := lower(substr(uci, 5, 1)); pz := substr(b, frm + 1, 1);
+  if lower(pz) = 'p' and promo = '' and dst / 8 in (0, 7) then promo := 'q'; end if;
+  if not (privado.ajz_nombre(frm) || privado.ajz_nombre(dst) || promo) = any (privado.ajz_legales(fen)) then return null; end if;
+  capt := substr(b, dst + 1, 1) <> '.' or (lower(pz) = 'p' and frm % 8 <> dst % 8);
+  nb := privado.ajz_aplicar(b, frm, dst, promo, ep);
+  nenr := case when enr = '-' then '' else enr end;
+  if pz = 'K' then nenr := translate(nenr, 'KQ', ''); elsif pz = 'k' then nenr := translate(nenr, 'kq', ''); end if;
+  if frm = 63 or dst = 63 then nenr := translate(nenr, 'K', ''); end if;
+  if frm = 56 or dst = 56 then nenr := translate(nenr, 'Q', ''); end if;
+  if frm = 7 or dst = 7 then nenr := translate(nenr, 'k', ''); end if;
+  if frm = 0 or dst = 0 then nenr := translate(nenr, 'q', ''); end if;
+  if nenr = '' then nenr := '-'; end if;
+  if lower(pz) = 'p' and abs(dst - frm) = 16 then nep := (frm + dst) / 2; end if;
+  return privado.ajz_colocacion(nb) || ' ' || (case when turno = 'w' then 'b' else 'w' end) || ' ' || nenr || ' '
+      || (case when nep < 0 then '-' else privado.ajz_nombre(nep) end) || ' '
+      || (case when lower(pz) = 'p' or capt then 0 else half + 1 end)::text || ' ' || (case when turno = 'b' then jug + 1 else jug end)::text;
+end $$;
+
+-- ¿Terminó la partida? Devuelve {resultado, motivo} o NULL. «posiciones» son las claves de posición ya jugadas (con la actual).
+create or replace function privado.ajz_final(fen text, posiciones text[]) returns text[] language plpgsql immutable set search_path = '' as $$
+declare
+  b text := privado.ajz_tablero(fen); turno text := split_part(fen, ' ', 2); piezas text; menores int;
+  clave text := split_part(fen, ' ', 1) || ' ' || split_part(fen, ' ', 2) || ' ' || split_part(fen, ' ', 3) || ' ' || split_part(fen, ' ', 4);
+begin
+  if cardinality(privado.ajz_legales(fen)) = 0 then
+    if privado.ajz_en_jaque(fen) then return array[case when turno = 'w' then '0-1' else '1-0' end, 'mate'];
+    else return array['1/2-1/2', 'ahogado']; end if;
+  end if;
+  piezas := regexp_replace(b, '[.kK]', '', 'g');
+  if piezas = '' or (length(piezas) = 1 and lower(piezas) in ('n', 'b')) then return array['1/2-1/2', 'material']; end if;
+  if split_part(fen, ' ', 5)::int >= 100 then return array['1/2-1/2', '50']; end if;
+  if (select count(*) from unnest(posiciones) x where x = clave) >= 3 then return array['1/2-1/2', 'repeticion']; end if;
+  return null;
+end $$;
+
+-- ============================================================
+-- Ajedrez: partidas con reglas completas (el servidor valida cada jugada), relojes, tablas, Elo,
+-- retos entre amigos, chat/reacciones, avisos del bot y partidas en vivo
 -- ============================================================
 create table if not exists public.ajedrez_cola (
   usuario_id uuid primary key references public.usuarios(id) on delete cascade,
@@ -5388,73 +5624,213 @@ create table if not exists public.ajedrez_partidas (
   ultima   timestamptz not null default now(),
   check (blancas <> negras)
 );
+alter table public.ajedrez_cola add column if not exists modo text not null default 'sin';
+alter table public.ajedrez_partidas add column if not exists fen text not null default 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+alter table public.ajedrez_partidas add column if not exists jugadas text[] not null default '{}';
+alter table public.ajedrez_partidas add column if not exists posiciones text[] not null default array['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'];
+alter table public.ajedrez_partidas add column if not exists legales text[] not null default '{}';
+alter table public.ajedrez_partidas add column if not exists modo text not null default 'sin';
+alter table public.ajedrez_partidas add column if not exists inc_ms int not null default 0;
+alter table public.ajedrez_partidas add column if not exists rel_b bigint not null default 0;
+alter table public.ajedrez_partidas add column if not exists rel_n bigint not null default 0;
+alter table public.ajedrez_partidas add column if not exists ult_mov timestamptz not null default now();
+alter table public.ajedrez_partidas add column if not exists resultado text;
+alter table public.ajedrez_partidas add column if not exists motivo text;
+alter table public.ajedrez_partidas add column if not exists oferta text;
+alter table public.ajedrez_partidas add column if not exists visto_b timestamptz;
+alter table public.ajedrez_partidas add column if not exists visto_n timestamptz;
+alter table public.ajedrez_partidas add column if not exists avisado_b boolean not null default false;
+alter table public.ajedrez_partidas add column if not exists avisado_n boolean not null default false;
+alter table public.ajedrez_partidas add column if not exists delta_b int;
+alter table public.ajedrez_partidas add column if not exists delta_n int;
+update public.ajedrez_partidas set legales = privado.ajz_legales(fen) where estado = 'en_curso' and cardinality(legales) = 0;
 create index if not exists ajedrez_partidas_estado_idx on public.ajedrez_partidas (estado, creada desc);
+create index if not exists ajedrez_partidas_blancas_idx on public.ajedrez_partidas (blancas, creada desc);
+create index if not exists ajedrez_partidas_negras_idx on public.ajedrez_partidas (negras, creada desc);
+
+create table if not exists public.ajedrez_elo (
+  usuario_id uuid primary key references public.usuarios(id) on delete cascade,
+  elo        int not null default 1200,
+  ganadas    int not null default 0,
+  empatadas  int not null default 0,
+  perdidas   int not null default 0
+);
+create table if not exists public.ajedrez_chat (
+  id         bigserial primary key,
+  partida    uuid not null references public.ajedrez_partidas(id) on delete cascade,
+  usuario_id uuid not null references public.usuarios(id) on delete cascade,
+  tipo       text not null check (tipo in ('texto', 'emoji')),
+  texto      text not null check (char_length(texto) between 1 and 120),
+  creado     timestamptz not null default now()
+);
+create index if not exists ajedrez_chat_idx on public.ajedrez_chat (partida, id);
+create table if not exists public.ajedrez_retos (
+  id         uuid primary key default gen_random_uuid(),
+  de         uuid not null references public.usuarios(id) on delete cascade,
+  para       uuid not null references public.usuarios(id) on delete cascade,
+  modo       text not null default 'sin',
+  estado     text not null default 'pendiente' check (estado in ('pendiente', 'aceptado', 'rechazado', 'cancelado')),
+  partida    uuid references public.ajedrez_partidas(id) on delete set null,
+  revancha_de uuid references public.ajedrez_partidas(id) on delete cascade,
+  creado     timestamptz not null default now(),
+  check (de <> para)
+);
+create index if not exists ajedrez_retos_para_idx on public.ajedrez_retos (para, estado);
+create index if not exists ajedrez_retos_de_idx on public.ajedrez_retos (de, estado);
 alter table public.ajedrez_cola enable row level security;
 alter table public.ajedrez_partidas enable row level security;
-revoke all on table public.ajedrez_cola, public.ajedrez_partidas from public, anon, authenticated;
+alter table public.ajedrez_elo enable row level security;
+alter table public.ajedrez_chat enable row level security;
+alter table public.ajedrez_retos enable row level security;
+revoke all on table public.ajedrez_cola, public.ajedrez_partidas, public.ajedrez_elo, public.ajedrez_chat, public.ajedrez_retos from public, anon, authenticated;
+revoke all on sequence public.ajedrez_chat_id_seq from public, anon, authenticated;
 
--- Cierra lo que quedó sin actividad: búsquedas sin latido (> 40 s) y partidas sin movimiento (> 30 min)
+-- Versiones anteriores
+drop function if exists public.ajedrez_buscar(text);
+drop function if exists privado.ajedrez_json(public.ajedrez_partidas, uuid);
+
+create or replace function privado.ajz_clave(fen text) returns text language sql immutable set search_path = '' as $$
+  select split_part(fen, ' ', 1) || ' ' || split_part(fen, ' ', 2) || ' ' || split_part(fen, ' ', 3) || ' ' || split_part(fen, ' ', 4);
+$$;
+create or replace function privado.ajz_base_ms(p_modo text) returns bigint language sql immutable set search_path = '' as $$
+  select case p_modo when '3+0' then 180000 when '5+0' then 300000 when '10+0' then 600000 else 0 end::bigint;
+$$;
+-- Tiempo que le queda a un color ('w' o 'b'), ya descontado lo que lleva pensando si es su turno; NULL si no hay reloj
+create or replace function privado.ajz_restante(p public.ajedrez_partidas, p_color text)
+returns bigint language sql stable set search_path = '' as $$
+  select case when p.modo = 'sin' then null
+    else greatest(0, (case when p_color = 'w' then p.rel_b else p.rel_n end)
+      - case when p.estado = 'en_curso' and split_part(p.fen, ' ', 2) = p_color then (extract(epoch from (clock_timestamp() - p.ult_mov)) * 1000)::bigint else 0 end) end;
+$$;
+create or replace function privado.ajz_en_partida(p_usuario uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.ajedrez_partidas where estado = 'en_curso' and p_usuario in (blancas, negras));
+$$;
+
+-- Termina una partida y reparte puntos Elo (K = 32; si hubo menos de 2 jugadas no cuenta)
+create or replace function privado.ajedrez_fin(p_id uuid, p_res text, p_motivo text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare par public.ajedrez_partidas; eb int; en int; s numeric; ex numeric; d int;
+begin
+  update public.ajedrez_partidas set estado = 'terminada', resultado = p_res, motivo = p_motivo, oferta = null, ultima = now()
+   where id = p_id and estado = 'en_curso' returning * into par;
+  if not found then return; end if;
+  if cardinality(par.jugadas) < 2 or p_res is null then return; end if;
+  insert into public.ajedrez_elo (usuario_id) values (par.blancas), (par.negras) on conflict do nothing;
+  select elo into eb from public.ajedrez_elo where usuario_id = par.blancas;
+  select elo into en from public.ajedrez_elo where usuario_id = par.negras;
+  s := case p_res when '1-0' then 1 when '0-1' then 0 else 0.5 end;
+  ex := 1 / (1 + power(10, (en - eb) / 400.0));
+  d := round(32 * (s - ex));
+  update public.ajedrez_elo set elo = elo + d, ganadas = ganadas + (s = 1)::int, empatadas = empatadas + (s = 0.5)::int, perdidas = perdidas + (s = 0)::int where usuario_id = par.blancas;
+  update public.ajedrez_elo set elo = elo - d, ganadas = ganadas + (s = 0)::int, empatadas = empatadas + (s = 0.5)::int, perdidas = perdidas + (s = 1)::int where usuario_id = par.negras;
+  update public.ajedrez_partidas set delta_b = d, delta_n = -d where id = p_id;
+end $$;
+
+-- Limpieza: búsquedas sin latido, partidas sin tiempo o sin actividad, retos viejos, chats y partidas antiguas
 create or replace function privado.ajedrez_limpiar()
-returns void language sql security definer set search_path = '' as $$
+returns void language plpgsql security definer set search_path = '' as $$
+declare x public.ajedrez_partidas;
+begin
   delete from public.ajedrez_cola where visto < now() - interval '40 seconds';
-  update public.ajedrez_partidas set estado = 'terminada' where estado = 'en_curso' and ultima < now() - interval '30 minutes';
-$$;
+  for x in select * from public.ajedrez_partidas where estado = 'en_curso' and modo <> 'sin' loop
+    if privado.ajz_restante(x, split_part(x.fen, ' ', 2)) = 0 then
+      perform privado.ajedrez_fin(x.id, case when split_part(x.fen, ' ', 2) = 'w' then '0-1' else '1-0' end, 'tiempo');
+    end if;
+  end loop;
+  update public.ajedrez_partidas set estado = 'terminada', motivo = 'inactividad', oferta = null
+   where estado = 'en_curso' and ultima < now() - interval '30 minutes';
+  update public.ajedrez_retos set estado = 'cancelado' where estado = 'pendiente' and creado < now() - interval '10 minutes';
+  delete from public.ajedrez_retos where estado <> 'pendiente' and creado < now() - interval '1 hour';
+  delete from public.ajedrez_chat where partida in (select id from public.ajedrez_partidas where estado = 'terminada' and ultima < now() - interval '1 day');
+  delete from public.ajedrez_partidas where estado = 'terminada' and ultima < now() - interval '90 days';
+end $$;
 
--- Datos de una partida vistos por «yo» (color y rival)
-create or replace function privado.ajedrez_json(p public.ajedrez_partidas, p_yo uuid)
-returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object(
-    'id', p.id, 'creada', p.creada,
-    'color', case when p.blancas = p_yo then 'blancas' else 'negras' end,
-    'rival', (select jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', u.usuario, 'avatar', u.avatar)
-                from public.usuarios u where u.id = case when p.blancas = p_yo then p.negras else p.blancas end));
-$$;
+create or replace function privado.ajz_crear(p_a uuid, p_b uuid, p_modo text, p_intercambiar boolean default false)
+returns public.ajedrez_partidas language plpgsql security definer set search_path = '' as $$
+declare par public.ajedrez_partidas; b uuid; n uuid; base bigint := privado.ajz_base_ms(p_modo);
+begin
+  if p_intercambiar then b := p_b; n := p_a; elsif random() < 0.5 then b := p_a; n := p_b; else b := p_b; n := p_a; end if;
+  insert into public.ajedrez_partidas (blancas, negras, modo, inc_ms, rel_b, rel_n, legales, visto_b, visto_n)
+  values (b, n, p_modo, 0, base, base, privado.ajz_legales('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'), now(), now())
+  returning * into par;
+  delete from public.ajedrez_cola where usuario_id in (p_a, p_b);
+  return par;
+end $$;
 
--- Buscar partida: si hay alguien esperando se crea la partida; si no, se queda en la cola
-create or replace function public.ajedrez_buscar(p_token text)
+-- Vista de una partida para «yo» (o un espectador). El @usuario solo lo ven las cuentas; los avatares solo si p_av
+create or replace function privado.ajedrez_vista(par public.ajedrez_partidas, p_yo uuid, p_miembro boolean, p_av boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare
-  v public.usuarios;
-  par public.ajedrez_partidas;
-  rival uuid;
-  b uuid; n uuid;
+declare turno text := split_part(par.fen, ' ', 2); col text; jb jsonb; jn jsonb;
+begin
+  col := case when par.blancas = p_yo then 'blancas' when par.negras = p_yo then 'negras' else null end;
+  select jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', case when p_miembro then u.usuario end,
+           'elo', coalesce(e.elo, 1200)) || case when p_av then jsonb_build_object('avatar', u.avatar) else '{}'::jsonb end
+    into jb from public.usuarios u left join public.ajedrez_elo e on e.usuario_id = u.id where u.id = par.blancas;
+  select jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', case when p_miembro then u.usuario end,
+           'elo', coalesce(e.elo, 1200)) || case when p_av then jsonb_build_object('avatar', u.avatar) else '{}'::jsonb end
+    into jn from public.usuarios u left join public.ajedrez_elo e on e.usuario_id = u.id where u.id = par.negras;
+  return jsonb_build_object(
+    'id', par.id, 'estado', par.estado, 'creada', par.creada, 'modo', par.modo, 'fen', par.fen,
+    'turno', case when turno = 'w' then 'blancas' else 'negras' end, 'color', col,
+    'blancas', jb, 'negras', jn, 'jugadas', to_jsonb(par.jugadas),
+    'reloj', case when par.modo = 'sin' then null else jsonb_build_object('blancas', privado.ajz_restante(par, 'w'), 'negras', privado.ajz_restante(par, 'b')) end,
+    'jaque', par.estado = 'en_curso' and privado.ajz_en_jaque(par.fen),
+    'legales', case when par.estado = 'en_curso' and ((turno = 'w' and par.blancas = p_yo) or (turno = 'b' and par.negras = p_yo)) then to_jsonb(par.legales) else '[]'::jsonb end,
+    'oferta', case par.oferta when 'w' then 'blancas' when 'b' then 'negras' end,
+    'resultado', par.resultado, 'motivo', par.motivo, 'delta_blancas', par.delta_b, 'delta_negras', par.delta_n,
+    'rival', case when col is null then null else case when col = 'blancas' then par.negras else par.blancas end end);
+end $$;
+
+-- Buscar partida (solo se empareja con alguien que busque el mismo modo de reloj)
+create or replace function public.ajedrez_buscar(p_token text, p_modo text default 'sin')
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; par public.ajedrez_partidas; rival uuid;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_modo is null or p_modo not in ('sin', '3+0', '5+0', '10+0') then return jsonb_build_object('ok', false, 'error', 'modo'); end if;
   perform privado.ajedrez_limpiar();
   select * into par from public.ajedrez_partidas where estado = 'en_curso' and v.id in (blancas, negras) order by creada desc limit 1;
-  if found then return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_json(par, v.id)); end if;
+  if found then return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_vista(par, v.id, true, true)); end if;
   perform pg_advisory_xact_lock(hashtext('ajedrez_cola'));
-  select usuario_id into rival from public.ajedrez_cola where usuario_id <> v.id order by desde limit 1;
-  if rival is null then
-    insert into public.ajedrez_cola (usuario_id) values (v.id)
-      on conflict (usuario_id) do update set visto = now();
+  select usuario_id into rival from public.ajedrez_cola where usuario_id <> v.id and modo = p_modo order by desde limit 1;
+  if rival is null or privado.ajz_en_partida(rival) then
+    insert into public.ajedrez_cola (usuario_id, modo) values (v.id, p_modo)
+      on conflict (usuario_id) do update set visto = now(), modo = excluded.modo;
     return jsonb_build_object('ok', true, 'estado', 'buscando');
   end if;
-  delete from public.ajedrez_cola where usuario_id in (rival, v.id);
-  if random() < 0.5 then b := v.id; n := rival; else b := rival; n := v.id; end if;
-  insert into public.ajedrez_partidas (blancas, negras) values (b, n) returning * into par;
-  return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_json(par, v.id));
+  par := privado.ajz_crear(v.id, rival, p_modo);
+  return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_vista(par, v.id, true, true));
 end $$;
 
--- Estado de «yo»: nada, buscando o en partida (la página lo consulta mientras busca; sirve de latido)
+-- Estado de «yo»: nada, buscando o en partida, más los retos recibidos y enviados (sirve de latido)
 create or replace function public.ajedrez_estado(p_token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare
-  v public.usuarios;
-  par public.ajedrez_partidas;
+declare v public.usuarios; par public.ajedrez_partidas; est text := 'nada'; r jsonb; el public.ajedrez_elo; md text;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   perform privado.ajedrez_limpiar();
   select * into par from public.ajedrez_partidas where estado = 'en_curso' and v.id in (blancas, negras) order by creada desc limit 1;
-  if found then return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_json(par, v.id)); end if;
-  update public.ajedrez_cola set visto = now() where usuario_id = v.id;
-  if found then return jsonb_build_object('ok', true, 'estado', 'buscando'); end if;
-  return jsonb_build_object('ok', true, 'estado', 'nada');
+  if found then est := 'partida';
+  else
+    update public.ajedrez_cola set visto = now() where usuario_id = v.id returning modo into md;
+    if found then est := 'buscando'; end if;
+  end if;
+  select * into el from public.ajedrez_elo where usuario_id = v.id;
+  r := jsonb_build_object('ok', true, 'estado', est, 'modo', md,
+    'elo', coalesce(el.elo, 1200), 'ganadas', coalesce(el.ganadas, 0), 'empatadas', coalesce(el.empatadas, 0), 'perdidas', coalesce(el.perdidas, 0),
+    'recibidos', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'modo', t.modo, 'revancha', t.revancha_de is not null,
+          'de', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', u.usuario)) order by t.creado)
+        from public.ajedrez_retos t join public.usuarios u on u.id = t.de where t.para = v.id and t.estado = 'pendiente'), '[]'::jsonb),
+    'enviados', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'modo', t.modo, 'revancha', t.revancha_de is not null,
+          'para', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', u.usuario)) order by t.creado)
+        from public.ajedrez_retos t join public.usuarios u on u.id = t.para where t.de = v.id and t.estado = 'pendiente'), '[]'::jsonb));
+  if est = 'partida' then r := r || jsonb_build_object('partida', privado.ajedrez_vista(par, v.id, true, false)); end if;
+  return r;
 end $$;
 
--- Cancelar la búsqueda o salir de la partida en curso
+-- Cancelar la búsqueda
 create or replace function public.ajedrez_cancelar(p_token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
@@ -5462,26 +5838,227 @@ begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   delete from public.ajedrez_cola where usuario_id = v.id;
-  update public.ajedrez_partidas set estado = 'terminada' where estado = 'en_curso' and v.id in (blancas, negras);
   return jsonb_build_object('ok', true);
+end $$;
+
+-- Ver una partida (jugadores y espectadores; los invitados también pueden mirar). p_chat = último mensaje ya recibido
+create or replace function public.ajedrez_ver(p_token text default null, p_id uuid default null, p_chat bigint default 0, p_av boolean default true)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; par public.ajedrez_partidas; miembro boolean;
+begin
+  v := privado.usuario_de_token(p_token);
+  miembro := v.id is not null;
+  if not miembro and p_token is not null and p_token <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  perform privado.ajedrez_limpiar();
+  select * into par from public.ajedrez_partidas where id = p_id;
+  if not found then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  if miembro and par.blancas = v.id then update public.ajedrez_partidas set visto_b = now(), avisado_b = false where id = par.id;
+  elsif miembro and par.negras = v.id then update public.ajedrez_partidas set visto_n = now(), avisado_n = false where id = par.id; end if;
+  return jsonb_build_object('ok', true, 'partida', privado.ajedrez_vista(par, v.id, miembro, coalesce(p_av, true)),
+    'chat', coalesce((select jsonb_agg(m order by m.id) from (
+        select c.id, c.tipo, c.texto, c.creado, u.nombre, case when miembro then u.usuario end as usuario,
+               case when c.usuario_id = par.blancas then 'blancas' when c.usuario_id = par.negras then 'negras' else 'espectador' end as rol,
+               c.usuario_id = v.id as mio
+          from public.ajedrez_chat c join public.usuarios u on u.id = c.usuario_id
+         where c.partida = par.id and c.id > coalesce(p_chat, 0) order by c.id limit 60) m), '[]'::jsonb));
+end $$;
+
+-- Jugar un movimiento (notación de coordenadas: e2e4, e7e8q)
+create or replace function public.ajedrez_mover(p_token text, p_id uuid, p_uci text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v public.usuarios; par public.ajedrez_partidas; col text; u text; nf text; fin text[]; rest bigint; nuevo bigint;
+  pz text; opuesto uuid; vis timestamptz; avis boolean; nombre text;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  select * into par from public.ajedrez_partidas where id = p_id for update;
+  if not found then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  col := case when par.blancas = v.id then 'w' when par.negras = v.id then 'b' else null end;
+  if col is null then return jsonb_build_object('ok', false, 'error', 'no_jugador'); end if;
+  if par.estado <> 'en_curso' then return jsonb_build_object('ok', false, 'error', 'terminada'); end if;
+  if split_part(par.fen, ' ', 2) <> col then return jsonb_build_object('ok', false, 'error', 'no_turno'); end if;
+  rest := privado.ajz_restante(par, col);
+  if rest is not null and rest <= 0 then
+    perform privado.ajedrez_fin(par.id, case when col = 'w' then '0-1' else '1-0' end, 'tiempo');
+    select * into par from public.ajedrez_partidas where id = p_id;
+    return jsonb_build_object('ok', true, 'partida', privado.ajedrez_vista(par, v.id, true, false));
+  end if;
+  u := lower(coalesce(p_uci, ''));
+  if u !~ '^[a-h][1-8][a-h][1-8][qrbn]?$' then return jsonb_build_object('ok', false, 'error', 'ilegal'); end if;
+  pz := substr(privado.ajz_tablero(par.fen), privado.ajz_casilla(substr(u, 1, 2)) + 1, 1);
+  if length(u) = 4 and lower(pz) = 'p' and substr(u, 4, 1) in ('1', '8') then u := u || 'q'; end if;
+  nf := privado.ajz_mover(par.fen, u);
+  if nf is null then return jsonb_build_object('ok', false, 'error', 'ilegal'); end if;
+  nuevo := case when rest is null then 0 else rest + par.inc_ms end;
+  fin := privado.ajz_final(nf, par.posiciones || privado.ajz_clave(nf));
+  update public.ajedrez_partidas set
+      fen = nf, jugadas = jugadas || u, posiciones = posiciones || privado.ajz_clave(nf), legales = privado.ajz_legales(nf),
+      rel_b = case when col = 'w' then nuevo else rel_b end, rel_n = case when col = 'b' then nuevo else rel_n end,
+      ult_mov = clock_timestamp(), ultima = now(), oferta = null,
+      visto_b = case when col = 'w' then now() else visto_b end, visto_n = case when col = 'b' then now() else visto_n end,
+      avisado_b = case when col = 'w' then false else avisado_b end, avisado_n = case when col = 'b' then false else avisado_n end
+    where id = par.id;
+  if fin is not null then
+    perform privado.ajedrez_fin(par.id, fin[1], fin[2]);
+  else
+    opuesto := case when col = 'w' then par.negras else par.blancas end;
+    vis := case when col = 'w' then par.visto_n else par.visto_b end;
+    avis := case when col = 'w' then par.avisado_n else par.avisado_b end;
+    if not avis and (vis is null or vis < now() - interval '20 seconds') then
+      nombre := v.nombre;
+      perform privado.bot_decir(opuesto, 'Es su turno en la partida de ajedrez contra ' || nombre || '. Puede continuar la partida desde la página de Ajedrez.');
+      update public.ajedrez_partidas set avisado_b = avisado_b or (opuesto = blancas), avisado_n = avisado_n or (opuesto = negras) where id = par.id;
+    end if;
+  end if;
+  select * into par from public.ajedrez_partidas where id = p_id;
+  return jsonb_build_object('ok', true, 'partida', privado.ajedrez_vista(par, v.id, true, false));
+end $$;
+
+-- Acciones de una partida: abandonar, ofrecer / aceptar / rechazar tablas
+create or replace function public.ajedrez_accion(p_token text, p_id uuid, p_accion text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; par public.ajedrez_partidas; col text;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  select * into par from public.ajedrez_partidas where id = p_id for update;
+  if not found then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  col := case when par.blancas = v.id then 'w' when par.negras = v.id then 'b' else null end;
+  if col is null then return jsonb_build_object('ok', false, 'error', 'no_jugador'); end if;
+  if par.estado <> 'en_curso' then return jsonb_build_object('ok', false, 'error', 'terminada'); end if;
+  if p_accion = 'abandonar' then
+    perform privado.ajedrez_fin(par.id, case when col = 'w' then '0-1' else '1-0' end, 'abandono');
+  elsif p_accion = 'tablas_ofrecer' then
+    if par.oferta is not null then return jsonb_build_object('ok', false, 'error', 'oferta'); end if;
+    update public.ajedrez_partidas set oferta = col where id = par.id;
+  elsif p_accion = 'tablas_aceptar' then
+    if par.oferta is null or par.oferta = col then return jsonb_build_object('ok', false, 'error', 'oferta'); end if;
+    perform privado.ajedrez_fin(par.id, '1/2-1/2', 'acuerdo');
+  elsif p_accion = 'tablas_rechazar' then
+    if par.oferta is null or par.oferta = col then return jsonb_build_object('ok', false, 'error', 'oferta'); end if;
+    update public.ajedrez_partidas set oferta = null where id = par.id;
+  else return jsonb_build_object('ok', false, 'error', 'accion'); end if;
+  select * into par from public.ajedrez_partidas where id = p_id;
+  return jsonb_build_object('ok', true, 'partida', privado.ajedrez_vista(par, v.id, true, false));
+end $$;
+
+-- Chat de la partida: texto (máx. 120) o reacción con emoji; un mensaje por segundo
+create or replace function public.ajedrez_chat(p_token text, p_id uuid, p_texto text, p_tipo text default 'texto')
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t text := btrim(coalesce(p_texto, ''));
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not exists (select 1 from public.ajedrez_partidas where id = p_id) then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  if p_tipo = 'emoji' then
+    if t <> all (array['👏', '😮', '🔥', '😂', '👍', '😢', '🤝', '😎']) then return jsonb_build_object('ok', false, 'error', 'emoji'); end if;
+  elsif p_tipo = 'texto' then
+    if t = '' or char_length(t) > 120 then return jsonb_build_object('ok', false, 'error', 'texto'); end if;
+  else return jsonb_build_object('ok', false, 'error', 'texto'); end if;
+  if exists (select 1 from public.ajedrez_chat where partida = p_id and usuario_id = v.id and creado > now() - interval '1 second') then
+    return jsonb_build_object('ok', false, 'error', 'rapido');
+  end if;
+  insert into public.ajedrez_chat (partida, usuario_id, tipo, texto) values (p_id, v.id, p_tipo, t);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Retar a un amigo
+create or replace function public.ajedrez_retar(p_token text, p_usuario uuid, p_modo text default 'sin')
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; id_ uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_modo is null or p_modo not in ('sin', '3+0', '5+0', '10+0') then return jsonb_build_object('ok', false, 'error', 'modo'); end if;
+  perform privado.ajedrez_limpiar();
+  if not exists (select 1 from public.amistades a where a.usuario = v.id and a.amigo = p_usuario)
+     or not exists (select 1 from public.usuarios where id = p_usuario and not suspendida and not es_bot) then
+    return jsonb_build_object('ok', false, 'error', 'amigo');
+  end if;
+  if privado.ajz_en_partida(v.id) or privado.ajz_en_partida(p_usuario) then return jsonb_build_object('ok', false, 'error', 'ocupado'); end if;
+  if exists (select 1 from public.ajedrez_retos where de = v.id and para = p_usuario and estado = 'pendiente') then
+    return jsonb_build_object('ok', false, 'error', 'ya_retado');
+  end if;
+  insert into public.ajedrez_retos (de, para, modo) values (v.id, p_usuario, p_modo) returning id into id_;
+  perform privado.bot_decir(p_usuario, v.nombre || ' le ha retado a una partida de ajedrez'
+    || case when p_modo = 'sin' then ' sin reloj' else ' de ' || split_part(p_modo, '+', 1) || ' minutos' end
+    || '. Puede aceptar el reto desde la página de Ajedrez.');
+  return jsonb_build_object('ok', true, 'id', id_);
+end $$;
+
+create or replace function public.ajedrez_reto_responder(p_token text, p_id uuid, p_acepta boolean)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t public.ajedrez_retos; par public.ajedrez_partidas;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  perform pg_advisory_xact_lock(hashtext('ajedrez_cola'));
+  perform privado.ajedrez_limpiar();
+  select * into t from public.ajedrez_retos where id = p_id and para = v.id and estado = 'pendiente' for update;
+  if not found then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  if not coalesce(p_acepta, false) then
+    update public.ajedrez_retos set estado = 'rechazado' where id = t.id;
+    return jsonb_build_object('ok', true);
+  end if;
+  if privado.ajz_en_partida(v.id) or privado.ajz_en_partida(t.de) then return jsonb_build_object('ok', false, 'error', 'ocupado'); end if;
+  par := privado.ajz_crear(t.de, v.id, t.modo, false);
+  if t.revancha_de is not null then
+    -- revancha: los colores se invierten respecto a la partida anterior
+    update public.ajedrez_partidas x set blancas = o.negras, negras = o.blancas from public.ajedrez_partidas o where x.id = par.id and o.id = t.revancha_de;
+    select * into par from public.ajedrez_partidas where id = par.id;
+  end if;
+  update public.ajedrez_retos set estado = 'aceptado', partida = par.id where id = t.id;
+  update public.ajedrez_retos set estado = 'cancelado' where estado = 'pendiente' and (de in (t.de, v.id) or para in (t.de, v.id));
+  return jsonb_build_object('ok', true, 'partida', privado.ajedrez_vista(par, v.id, true, true));
+end $$;
+
+create or replace function public.ajedrez_reto_cancelar(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  update public.ajedrez_retos set estado = 'cancelado' where id = p_id and de = v.id and estado = 'pendiente';
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Revancha: si el rival ya la pidió, empieza la partida; si no, se le envía el reto
+create or replace function public.ajedrez_revancha(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; par public.ajedrez_partidas; rival uuid; previo public.ajedrez_retos; nueva public.ajedrez_partidas; id_ uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  perform pg_advisory_xact_lock(hashtext('ajedrez_cola'));
+  select * into par from public.ajedrez_partidas where id = p_id and estado = 'terminada' and v.id in (blancas, negras);
+  if not found then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  rival := case when par.blancas = v.id then par.negras else par.blancas end;
+  if privado.ajz_en_partida(v.id) or privado.ajz_en_partida(rival) then return jsonb_build_object('ok', false, 'error', 'ocupado'); end if;
+  select * into previo from public.ajedrez_retos where revancha_de = par.id and de = rival and para = v.id and estado = 'pendiente' limit 1;
+  if found then
+    return public.ajedrez_reto_responder(p_token, previo.id, true);
+  end if;
+  if exists (select 1 from public.ajedrez_retos where revancha_de = par.id and de = v.id and estado = 'pendiente') then
+    return jsonb_build_object('ok', false, 'error', 'ya_retado');
+  end if;
+  insert into public.ajedrez_retos (de, para, modo, revancha_de) values (v.id, rival, par.modo, par.id) returning id into id_;
+  perform privado.bot_decir(rival, v.nombre || ' le propone una revancha de ajedrez. Puede aceptarla desde la página de Ajedrez.');
+  return jsonb_build_object('ok', true, 'estado', 'enviada', 'id', id_);
 end $$;
 
 -- Partidas en vivo (las puede ver cualquiera; el @usuario solo lo ven las cuentas)
 create or replace function public.ajedrez_en_vivo(p_token text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare
-  v public.usuarios;
-  v_miembro boolean;
+declare v public.usuarios; v_miembro boolean;
 begin
   v := privado.usuario_de_token(p_token);
   v_miembro := v.id is not null;
-  if not v_miembro and p_token is not null and p_token <> '' then
-    return jsonb_build_object('ok', false, 'error', 'sesion');
-  end if;
+  if not v_miembro and p_token is not null and p_token <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   perform privado.ajedrez_limpiar();
   return jsonb_build_object('ok', true, 'partidas', coalesce((
     select jsonb_agg(x order by (x ->> 'creada') desc) from (
-      select jsonb_build_object('id', p.id, 'creada', p.creada,
+      select jsonb_build_object('id', p.id, 'creada', p.creada, 'modo', p.modo, 'jugadas', cardinality(p.jugadas),
         'blancas', jsonb_build_object('id', b.id, 'nombre', b.nombre, 'avatar', b.avatar, 'usuario', case when v_miembro then b.usuario end),
         'negras',  jsonb_build_object('id', n.id, 'nombre', n.nombre, 'avatar', n.avatar, 'usuario', case when v_miembro then n.usuario end)) as x
       from public.ajedrez_partidas p
@@ -5492,7 +6069,67 @@ begin
     ) s), '[]'::jsonb));
 end $$;
 
-revoke all on function public.ajedrez_buscar(text), public.ajedrez_estado(text), public.ajedrez_cancelar(text), public.ajedrez_en_vivo(text) from public, anon, authenticated;
-grant execute on function public.ajedrez_buscar(text), public.ajedrez_estado(text), public.ajedrez_cancelar(text), public.ajedrez_en_vivo(text) to anon, authenticated;
+-- Clasificación (los 20 mejores con al menos una partida)
+create or replace function public.ajedrez_ranking(p_token text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; v_miembro boolean;
+begin
+  v := privado.usuario_de_token(p_token);
+  v_miembro := v.id is not null;
+  if not v_miembro and p_token is not null and p_token <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  return jsonb_build_object('ok', true, 'jugadores', coalesce((
+    select jsonb_agg(jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', case when v_miembro then u.usuario end, 'avatar', u.avatar,
+             'elo', e.elo, 'ganadas', e.ganadas, 'empatadas', e.empatadas, 'perdidas', e.perdidas) order by e.elo desc, e.ganadas desc, lower(u.nombre))
+      from (select * from public.ajedrez_elo where ganadas + empatadas + perdidas > 0 order by elo desc, ganadas desc limit 20) e
+      join public.usuarios u on u.id = e.usuario_id where not u.suspendida), '[]'::jsonb));
+end $$;
+
+-- Historial de partidas terminadas (las últimas 30) de una persona (por defecto, la propia)
+create or replace function public.ajedrez_historial(p_token text, p_usuario text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; objetivo uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_usuario is null or p_usuario = '' then objetivo := v.id;
+  else select id into objetivo from public.usuarios where usuario = lower(p_usuario); end if;
+  if objetivo is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true, 'partidas', coalesce((
+    select jsonb_agg(jsonb_build_object('id', t.id, 'fecha', t.ultima, 'modo', t.modo, 'jugadas', cardinality(t.jugadas), 'motivo', t.motivo,
+        'color', case when t.blancas = objetivo then 'blancas' else 'negras' end,
+        'resultado', case when t.resultado is null then null when t.resultado = '1/2-1/2' then 'tablas'
+                          when (t.resultado = '1-0') = (t.blancas = objetivo) then 'gana' else 'pierde' end,
+        'delta', case when t.blancas = objetivo then t.delta_b else t.delta_n end,
+        'rival', jsonb_build_object('nombre', u.nombre, 'usuario', u.usuario)) order by t.ultima desc)
+      from (select * from public.ajedrez_partidas where estado = 'terminada' and objetivo in (blancas, negras) order by ultima desc limit 30) t
+      join public.usuarios u on u.id = case when t.blancas = objetivo then t.negras else t.blancas end), '[]'::jsonb));
+end $$;
+
+-- Resumen público para el perfil: puntos Elo y partidas ganadas / empatadas / perdidas
+create or replace function public.ajedrez_resumen(p_usuario text)
+returns jsonb language sql security definer set search_path = '' as $$
+  select coalesce((select jsonb_build_object('ok', true, 'elo', coalesce(e.elo, 1200), 'ganadas', coalesce(e.ganadas, 0),
+                          'empatadas', coalesce(e.empatadas, 0), 'perdidas', coalesce(e.perdidas, 0))
+                     from public.usuarios u left join public.ajedrez_elo e on e.usuario_id = u.id
+                    where u.usuario = lower(coalesce(p_usuario, '')) and not u.es_bot limit 1),
+                  jsonb_build_object('ok', false, 'error', 'no_existe'));
+$$;
+
+revoke all on function privado.ajz_casilla(text), privado.ajz_nombre(int), privado.ajz_tablero(text), privado.ajz_colocacion(text),
+  privado.ajz_ataca(text, int, text), privado.ajz_pseudo(text, text, text, int), privado.ajz_aplicar(text, int, int, text, int),
+  privado.ajz_legales(text), privado.ajz_en_jaque(text), privado.ajz_mover(text, text), privado.ajz_final(text, text[]),
+  privado.ajz_clave(text), privado.ajz_base_ms(text), privado.ajz_restante(public.ajedrez_partidas, text), privado.ajz_en_partida(uuid),
+  privado.ajedrez_fin(uuid, text, text), privado.ajedrez_limpiar(), privado.ajz_crear(uuid, uuid, text, boolean),
+  privado.ajedrez_vista(public.ajedrez_partidas, uuid, boolean, boolean) from public, anon, authenticated;
+revoke all on function public.ajedrez_buscar(text, text), public.ajedrez_estado(text), public.ajedrez_cancelar(text), public.ajedrez_ver(text, uuid, bigint, boolean),
+  public.ajedrez_mover(text, uuid, text), public.ajedrez_accion(text, uuid, text), public.ajedrez_chat(text, uuid, text, text),
+  public.ajedrez_retar(text, uuid, text), public.ajedrez_reto_responder(text, uuid, boolean), public.ajedrez_reto_cancelar(text, uuid),
+  public.ajedrez_revancha(text, uuid), public.ajedrez_en_vivo(text), public.ajedrez_ranking(text), public.ajedrez_historial(text, text),
+  public.ajedrez_resumen(text) from public, anon, authenticated;
+grant execute on function public.ajedrez_buscar(text, text), public.ajedrez_estado(text), public.ajedrez_cancelar(text), public.ajedrez_ver(text, uuid, bigint, boolean),
+  public.ajedrez_mover(text, uuid, text), public.ajedrez_accion(text, uuid, text), public.ajedrez_chat(text, uuid, text, text),
+  public.ajedrez_retar(text, uuid, text), public.ajedrez_reto_responder(text, uuid, boolean), public.ajedrez_reto_cancelar(text, uuid),
+  public.ajedrez_revancha(text, uuid), public.ajedrez_en_vivo(text), public.ajedrez_ranking(text), public.ajedrez_historial(text, text),
+  public.ajedrez_resumen(text) to anon, authenticated;
 
 notify pgrst, 'reload schema';

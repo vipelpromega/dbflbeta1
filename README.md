@@ -293,5 +293,15 @@ Configuración → Visibilidad: las tarjetas de opciones (estado, seguimiento, m
 ### Aplicaciones
 Nueva sección en la barra lateral (`aplicaciones.html`, `css/aplicaciones.css`) para juegos y herramientas. Por ahora solo tiene la tarjeta de **Ajedrez** (imagen `img/ajedrez.jpg`); usa el mismo diseño que las tarjetas de Eventos (`css/eventos-lista.css`): larga, con la imagen que se desvanece y gira un poco al pasar el ratón. La página es ancha (`body.pagina-apps`, ancho máximo 1800 px). Todavía no abre nada. Para añadir otra aplicación se copia el `<article class="ev-card">` dentro de `.ev-lista` en `aplicaciones.html`.
 
-### Ajedrez (buscar partida y partidas en vivo)
-La tarjeta de Aplicaciones abre `ajedrez.html`: a la izquierda el botón **Buscar partida** (emparejamiento: quien busca espera en una cola y, cuando llega otro jugador, se crea la partida y se asignan blancas y negras al azar) y a la derecha la lista **Partidas en vivo** (la ve cualquiera, también invitados; el @usuario solo lo ven las cuentas). Por ahora no hay tablero: al encontrar rival solo se muestra con quién y de qué color juegas, y «Salir de la partida» la termina. Las búsquedas sin latido (> 40 s) y las partidas sin movimiento (> 30 min) se descartan solas. SQL nuevo (tablas `ajedrez_cola` y `ajedrez_partidas`, funciones `ajedrez_*`): **vuelve a ejecutar `supabase/schema.sql`**. Código: `js/ajedrez.js`, `css/ajedrez.css`.
+### Ajedrez
+La tarjeta de Aplicaciones abre `ajedrez.html`.
+
+- **Jugar:** buscar partida (sin reloj, 3, 5 o 10 min; solo empareja el mismo reloj) o **retar a un amigo** desde la misma página (el reto caduca en 10 minutos).
+- **Tablero:** piezas propias en SVG, puntos en las jugadas posibles, último movimiento y jaque resaltados, tablero girado para las negras, elección de pieza al coronar y sonidos (se pueden apagar).
+- **Reglas en el servidor:** enroque, captura al paso, coronación, mate, ahogado, material insuficiente, 50 movimientos y triple repetición. Cada jugada se valida en Supabase.
+- **Durante la partida:** abandonar, ofrecer tablas, revancha, chat (120 caracteres) y reacciones.
+- **Partidas en vivo:** cualquiera puede mirarlas, incluidos invitados (sin ver los @usuario ni escribir).
+- **Clasificación e historial:** puntos Elo (empiezan en 1200) y ganadas/tablas/perdidas, también en el perfil.
+- **Avisos:** el bot @dbfl escribe cuando es tu turno y no tienes la partida abierta (un aviso por ausencia), y al recibir un reto o revancha.
+
+Una partida sin reloj sin movimientos durante 30 minutos se cierra sin puntos. Tras actualizar, **vuelve a ejecutar `supabase/schema.sql`**. Código: `js/ajedrez.js`, `js/ajedrez-piezas.js`, `css/ajedrez.css`.

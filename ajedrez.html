@@ -82,34 +82,97 @@
       <p><a class="ajz-volver" href="aplicaciones.html">← Aplicaciones</a></p>
     </header>
 
-    <main class="ajz-pag">
-      <section class="card ajz-jugar" aria-labelledby="ajz-t">
-        <h2 class="card-t" id="ajz-t">Jugar</h2>
-        <p class="nota" id="ajz-texto">Busca un rival conectado y empieza una partida.</p>
-        <p class="f-error" id="ajz-error" role="alert"></p>
-        <div class="ajz-acc">
-          <button class="btn" id="ajz-buscar" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <span>Buscar partida</span>
-          </button>
-          <button class="btn secondary" id="ajz-cancelar" type="button" hidden>Cancelar</button>
-        </div>
-        <div class="ajz-encontrada" id="ajz-encontrada" hidden>
-          <div class="ajz-vs">
-            <span class="ajz-av" id="ajz-av" aria-hidden="true"></span>
-            <div><div class="ajz-vs-t">Partida encontrada</div><div class="nota" id="ajz-rival"></div></div>
-          </div>
-        </div>
-      </section>
+    <main class="ajz-main">
+      <div class="ajz-pag" id="ajz-inicio">
+        <div class="ajz-col">
+          <section class="card ajz-jugar" aria-labelledby="ajz-t">
+            <h2 class="card-t" id="ajz-t">Jugar</h2>
+            <p class="nota" id="ajz-texto">Busca un rival conectado y empieza una partida.</p>
+            <fieldset class="ajz-modos" id="ajz-modos">
+              <legend>Reloj</legend>
+              <label><input type="radio" name="ajz-modo" value="sin" checked><span>Sin reloj</span></label>
+              <label><input type="radio" name="ajz-modo" value="3+0"><span>3 min</span></label>
+              <label><input type="radio" name="ajz-modo" value="5+0"><span>5 min</span></label>
+              <label><input type="radio" name="ajz-modo" value="10+0"><span>10 min</span></label>
+            </fieldset>
+            <p class="f-error" id="ajz-error" role="alert"></p>
+            <div class="ajz-acc">
+              <button class="btn" id="ajz-buscar" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+                <span>Buscar partida</span>
+              </button>
+              <button class="btn secondary" id="ajz-cancelar" type="button" hidden>Cancelar</button>
+              <button class="btn" id="ajz-volver-partida" type="button" hidden>Volver a mi partida</button>
+            </div>
+            <div class="ajz-retar" id="ajz-retar" hidden>
+              <h3>Retar a un amigo</h3>
+              <div class="ajz-retar-fila">
+                <select id="ajz-amigo" aria-label="Amigo"></select>
+                <button class="btn secondary" id="ajz-retar-btn" type="button">Retar</button>
+              </div>
+              <p class="nota" id="ajz-retar-msg" role="status"></p>
+            </div>
+            <ul class="ajz-retos" id="ajz-retos"></ul>
+          </section>
 
-      <aside class="card ajz-vivo" aria-labelledby="ajz-vivo-t">
-        <h2 class="card-t" id="ajz-vivo-t">Partidas en vivo</h2>
-        <p class="nota ajz-vacio" id="ajz-vivo-vacio" hidden>No hay partidas en vivo ahora mismo.</p>
-        <ul class="ajz-lista" id="ajz-vivo-lista"></ul>
-      </aside>
+          <section class="card ajz-tabla" aria-labelledby="ajz-tabla-t">
+            <h2 class="sr-only" id="ajz-tabla-t">Clasificación e historial</h2>
+            <div class="ajz-tabs" role="group" aria-label="Clasificación e historial">
+              <button type="button" class="ajz-tab" id="ajz-tab-rank" aria-pressed="true">Clasificación</button>
+              <button type="button" class="ajz-tab" id="ajz-tab-hist" aria-pressed="false">Mi historial</button>
+            </div>
+            <p class="nota" id="ajz-tabla-resumen"></p>
+            <ol class="ajz-rank" id="ajz-rank"></ol>
+          </section>
+        </div>
+
+        <aside class="card ajz-vivo" aria-labelledby="ajz-vivo-t">
+          <h2 class="card-t" id="ajz-vivo-t">Partidas en vivo</h2>
+          <p class="nota ajz-vacio" id="ajz-vivo-vacio" hidden>No hay partidas en vivo ahora mismo.</p>
+          <ul class="ajz-lista" id="ajz-vivo-lista"></ul>
+        </aside>
+      </div>
+
+      <div class="ajz-juego" id="ajz-juego" hidden>
+        <div class="ajz-mesa">
+          <div class="ajz-jugador" id="ajz-arriba"></div>
+          <div class="ajz-tablero-caja">
+            <div class="ajz-tablero" id="ajz-tablero" role="grid" aria-label="Tablero de ajedrez"></div>
+            <div class="ajz-corona" id="ajz-corona" role="dialog" aria-label="Elegir pieza de coronación" hidden></div>
+          </div>
+          <div class="ajz-jugador" id="ajz-abajo"></div>
+        </div>
+
+        <aside class="card ajz-panel" aria-label="Partida">
+          <div class="ajz-barra">
+            <button type="button" class="btn secondary" id="ajz-salir">← Volver</button>
+            <button type="button" class="btn secondary" id="ajz-sonido" aria-pressed="true">Sonido</button>
+          </div>
+          <p class="ajz-estado" id="ajz-estado" role="status"></p>
+          <p class="f-error" id="ajz-jerror" role="alert"></p>
+          <div class="ajz-oferta" id="ajz-oferta" hidden>
+            <span>Tu rival ofrece tablas.</span>
+            <button type="button" class="btn" id="ajz-t-si">Aceptar</button>
+            <button type="button" class="btn secondary" id="ajz-t-no">Rechazar</button>
+          </div>
+          <div class="ajz-acc" id="ajz-jacc">
+            <button type="button" class="btn secondary" id="ajz-tablas">Ofrecer tablas</button>
+            <button type="button" class="btn secondary" id="ajz-abandonar">Abandonar</button>
+            <button type="button" class="btn" id="ajz-revancha" hidden>Revancha</button>
+          </div>
+          <ol class="ajz-jugadas" id="ajz-jugadas" aria-label="Jugadas"></ol>
+          <ul class="ajz-chat" id="ajz-chat" aria-live="polite" aria-label="Chat de la partida"></ul>
+          <div class="ajz-emojis" id="ajz-emojis" aria-label="Reacciones"></div>
+          <form class="ajz-escribir" id="ajz-form">
+            <input type="text" id="ajz-msg" maxlength="120" autocomplete="off" placeholder="Escribe un mensaje" aria-label="Escribe un mensaje">
+            <button type="submit" class="btn">Enviar</button>
+          </form>
+        </aside>
+      </div>
     </main>
   </div>
 
+  <script src="js/ajedrez-piezas.js"></script>
   <script src="js/ajedrez.js"></script>
   <script src="js/preferencias.js"></script>
 </body>
