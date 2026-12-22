@@ -5370,4 +5370,129 @@ $$;
 revoke all on function public.id_de_usuario(text) from public, anon, authenticated;
 grant execute on function public.id_de_usuario(text) to anon, authenticated;
 
+-- ============================================================
+-- Ajedrez: buscar partida (emparejamiento) y lista de partidas en vivo
+-- (el tablero y las jugadas se añadirán después; por ahora se empareja y se listan las partidas)
+-- ============================================================
+create table if not exists public.ajedrez_cola (
+  usuario_id uuid primary key references public.usuarios(id) on delete cascade,
+  desde      timestamptz not null default now(),
+  visto      timestamptz not null default now()
+);
+create table if not exists public.ajedrez_partidas (
+  id       uuid primary key default gen_random_uuid(),
+  blancas  uuid not null references public.usuarios(id) on delete cascade,
+  negras   uuid not null references public.usuarios(id) on delete cascade,
+  estado   text not null default 'en_curso' check (estado in ('en_curso', 'terminada')),
+  creada   timestamptz not null default now(),
+  ultima   timestamptz not null default now(),
+  check (blancas <> negras)
+);
+create index if not exists ajedrez_partidas_estado_idx on public.ajedrez_partidas (estado, creada desc);
+alter table public.ajedrez_cola enable row level security;
+alter table public.ajedrez_partidas enable row level security;
+revoke all on table public.ajedrez_cola, public.ajedrez_partidas from public, anon, authenticated;
+
+-- Cierra lo que quedó sin actividad: búsquedas sin latido (> 40 s) y partidas sin movimiento (> 30 min)
+create or replace function privado.ajedrez_limpiar()
+returns void language sql security definer set search_path = '' as $$
+  delete from public.ajedrez_cola where visto < now() - interval '40 seconds';
+  update public.ajedrez_partidas set estado = 'terminada' where estado = 'en_curso' and ultima < now() - interval '30 minutes';
+$$;
+
+-- Datos de una partida vistos por «yo» (color y rival)
+create or replace function privado.ajedrez_json(p public.ajedrez_partidas, p_yo uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'id', p.id, 'creada', p.creada,
+    'color', case when p.blancas = p_yo then 'blancas' else 'negras' end,
+    'rival', (select jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', u.usuario, 'avatar', u.avatar)
+                from public.usuarios u where u.id = case when p.blancas = p_yo then p.negras else p.blancas end));
+$$;
+
+-- Buscar partida: si hay alguien esperando se crea la partida; si no, se queda en la cola
+create or replace function public.ajedrez_buscar(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v public.usuarios;
+  par public.ajedrez_partidas;
+  rival uuid;
+  b uuid; n uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  perform privado.ajedrez_limpiar();
+  select * into par from public.ajedrez_partidas where estado = 'en_curso' and v.id in (blancas, negras) order by creada desc limit 1;
+  if found then return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_json(par, v.id)); end if;
+  perform pg_advisory_xact_lock(hashtext('ajedrez_cola'));
+  select usuario_id into rival from public.ajedrez_cola where usuario_id <> v.id order by desde limit 1;
+  if rival is null then
+    insert into public.ajedrez_cola (usuario_id) values (v.id)
+      on conflict (usuario_id) do update set visto = now();
+    return jsonb_build_object('ok', true, 'estado', 'buscando');
+  end if;
+  delete from public.ajedrez_cola where usuario_id in (rival, v.id);
+  if random() < 0.5 then b := v.id; n := rival; else b := rival; n := v.id; end if;
+  insert into public.ajedrez_partidas (blancas, negras) values (b, n) returning * into par;
+  return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_json(par, v.id));
+end $$;
+
+-- Estado de «yo»: nada, buscando o en partida (la página lo consulta mientras busca; sirve de latido)
+create or replace function public.ajedrez_estado(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v public.usuarios;
+  par public.ajedrez_partidas;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  perform privado.ajedrez_limpiar();
+  select * into par from public.ajedrez_partidas where estado = 'en_curso' and v.id in (blancas, negras) order by creada desc limit 1;
+  if found then return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_json(par, v.id)); end if;
+  update public.ajedrez_cola set visto = now() where usuario_id = v.id;
+  if found then return jsonb_build_object('ok', true, 'estado', 'buscando'); end if;
+  return jsonb_build_object('ok', true, 'estado', 'nada');
+end $$;
+
+-- Cancelar la búsqueda o salir de la partida en curso
+create or replace function public.ajedrez_cancelar(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  delete from public.ajedrez_cola where usuario_id = v.id;
+  update public.ajedrez_partidas set estado = 'terminada' where estado = 'en_curso' and v.id in (blancas, negras);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Partidas en vivo (las puede ver cualquiera; el @usuario solo lo ven las cuentas)
+create or replace function public.ajedrez_en_vivo(p_token text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v public.usuarios;
+  v_miembro boolean;
+begin
+  v := privado.usuario_de_token(p_token);
+  v_miembro := v.id is not null;
+  if not v_miembro and p_token is not null and p_token <> '' then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  perform privado.ajedrez_limpiar();
+  return jsonb_build_object('ok', true, 'partidas', coalesce((
+    select jsonb_agg(x order by (x ->> 'creada') desc) from (
+      select jsonb_build_object('id', p.id, 'creada', p.creada,
+        'blancas', jsonb_build_object('id', b.id, 'nombre', b.nombre, 'avatar', b.avatar, 'usuario', case when v_miembro then b.usuario end),
+        'negras',  jsonb_build_object('id', n.id, 'nombre', n.nombre, 'avatar', n.avatar, 'usuario', case when v_miembro then n.usuario end)) as x
+      from public.ajedrez_partidas p
+      join public.usuarios b on b.id = p.blancas
+      join public.usuarios n on n.id = p.negras
+      where p.estado = 'en_curso'
+      order by p.creada desc limit 30
+    ) s), '[]'::jsonb));
+end $$;
+
+revoke all on function public.ajedrez_buscar(text), public.ajedrez_estado(text), public.ajedrez_cancelar(text), public.ajedrez_en_vivo(text) from public, anon, authenticated;
+grant execute on function public.ajedrez_buscar(text), public.ajedrez_estado(text), public.ajedrez_cancelar(text), public.ajedrez_en_vivo(text) to anon, authenticated;
+
 notify pgrst, 'reload schema';

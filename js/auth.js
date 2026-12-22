@@ -980,6 +980,11 @@
     iconoDeRol: iconoDeRol,
     guardarDescripcion: guardarDescripcion,
     listaUsuarios: listaUsuarios,
+    // Ajedrez: buscar partida (emparejamiento) y partidas en vivo
+    ajedrezBuscar: function () { return conSesion("ajedrez_buscar", {}); },
+    ajedrezEstado: function () { return conSesion("ajedrez_estado", {}); },
+    ajedrezCancelar: function () { return conSesion("ajedrez_cancelar", {}); },
+    ajedrezEnVivo: function () { var s = leerSesion(); return rpc("ajedrez_en_vivo", { p_token: s ? s.token : null }); },
     estadosUsuarios: estadosUsuarios,
     miVisibilidad: miVisibilidad,
     guardarEstado: guardarEstado,
