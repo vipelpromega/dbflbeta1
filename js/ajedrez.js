@@ -20,8 +20,14 @@
   function modoTexto(m) { return m === "sin" ? t("Sin reloj") : m.split("+")[0] + " min"; }
 
   /* ---------- Sonidos (sintetizados) ---------- */
-  var mudo = false, audio = null;
-  try { mudo = localStorage.getItem("ajzMudo") === "1"; } catch (e) { /* sin almacenamiento */ }
+  var audio = null;
+  function prepararAudio() {
+    var C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
+    audio = audio || new C(); if (audio.state === "suspended") audio.resume();
+    return true;
+  }
+  // los navegadores solo dejan sonar después de que la persona toca la página
+  document.addEventListener("pointerdown", function () { try { prepararAudio(); } catch (e) { /* nada */ } }, { once: true });
   function tono(f, dur, cuando, tipo, vol) {
     var o = audio.createOscillator(), g = audio.createGain(), ini = audio.currentTime + (cuando || 0);
     o.type = tipo || "triangle"; o.frequency.value = f;
@@ -29,10 +35,8 @@
     o.connect(g); g.connect(audio.destination); o.start(ini); o.stop(ini + dur);
   }
   function sonar(cual) {
-    if (mudo) return;
     try {
-      var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-      audio = audio || new C(); if (audio.state === "suspended") audio.resume();
+      if (!prepararAudio()) return;
       if (cual === "mover") tono(330, 0.09);
       else if (cual === "captura") { tono(220, 0.12, 0, "square", 0.08); tono(150, 0.12, 0.05, "square", 0.08); }
       else if (cual === "jaque") { tono(660, 0.12); tono(880, 0.16, 0.11); }
@@ -283,6 +287,41 @@
     var d = P.color === "blancas" ? P.delta_blancas : P.color === "negras" ? P.delta_negras : null;
     return cab + " — " + t(MOTIVO[P.motivo] || "") + (d == null ? "" : " · Elo " + (d > 0 ? "+" : "") + d);
   }
+  /* ---------- Final de partida: el rey derrotado cae, marcas sobre los reyes y tarjeta de resultado ---------- */
+  var tFinal = null;
+  function ocultarFinal() { clearTimeout(tFinal); $("ajz-final").hidden = true; }
+  function marcarRey(letra, clase, signo, rotulo) {
+    var c = casillas[fenTablero(P.fen).indexOf(letra)];
+    if (!c) return;
+    c.classList.add(clase);
+    var m = el("span", "ajz-marca " + clase, signo); m.setAttribute("aria-hidden", "true"); m.title = t(rotulo);
+    c.appendChild(m);
+  }
+  function animarFinal() {
+    var res = P.resultado, tablas = res === "1/2-1/2";
+    if (tablas) { marcarRey("K", "tab", "½", "Tablas"); marcarRey("k", "tab", "½", "Tablas"); }
+    else if (res) {
+      var gana = res === "1-0" ? "K" : "k";
+      marcarRey(gana, "gana", "★", "Victoria");
+      marcarRey(gana === "K" ? "k" : "K", "cae", P.motivo === "mate" ? "#" : "✕", MOTIVO[P.motivo] || "Derrota");
+    }
+    var titulo = !res ? "Partida cerrada" : tablas ? "Tablas" : P.motivo === "mate" ? "¡Jaque mate!" : P.color ? ((res === "1-0") === (P.color === "blancas") ? "¡Ganaste!" : "Perdiste") : (res === "1-0" ? "Ganan las blancas" : "Ganan las negras");
+    var sub = !res ? t(MOTIVO[P.motivo] || "") : tablas ? t(MOTIVO[P.motivo] || "") :
+      P.motivo === "mate" ? t(P.color ? ((res === "1-0") === (P.color === "blancas") ? "¡Ganaste!" : "Perdiste") : (res === "1-0" ? "Ganan las blancas" : "Ganan las negras")) : t(MOTIVO[P.motivo] || "");
+    var d = P.color === "blancas" ? P.delta_blancas : P.color === "negras" ? P.delta_negras : null;
+    var caja = $("ajz-final");
+    $("ajz-final-t").textContent = t(titulo);
+    $("ajz-final-sub").textContent = sub;
+    $("ajz-final-elo").textContent = d == null ? "" : "Elo " + (d > 0 ? "+" : "") + d;
+    $("ajz-final-revancha").hidden = !P.color;
+    caja.className = "ajz-final " + (tablas || !res ? "es-tablas" : P.color && (res === "1-0") !== (P.color === "blancas") ? "es-derrota" : "es-victoria");
+    // primero se ve el tablero (rey cayendo) y luego la tarjeta
+    clearTimeout(tFinal);
+    tFinal = setTimeout(function () { caja.hidden = false; }, 1100);
+  }
+  $("ajz-final-cerrar").addEventListener("click", ocultarFinal);
+  $("ajz-final-revancha").addEventListener("click", function () { ocultarFinal(); $("ajz-revancha").click(); });
+
   function recibir(p) {
     var antes = P;
     ["blancas", "negras"].forEach(function (c) { if (p[c].avatar !== undefined) avatares[p[c].id] = p[c].avatar; });
@@ -296,10 +335,12 @@
       var u = p.jugadas[p.jugadas.length - 1], idx = (8 - +u[3]) * 8 + "abcdefgh".indexOf(u[2]);
       sonar(p.jaque ? "jaque" : fenTablero(antes.fen)[idx] !== "." ? "captura" : "mover");
     }
-    if (antes && antes.estado === "en_curso" && p.estado === "terminada") sonar("fin");
+    var acaba = antes && antes.estado === "en_curso" && p.estado === "terminada";
+    if (acaba) { sonar("fin"); corona.hidden = true; sel = null; }
     var abajo = girado() ? "negras" : "blancas";
     pintarJugador($("ajz-abajo"), abajo); pintarJugador($("ajz-arriba"), abajo === "blancas" ? "negras" : "blancas");
     pintarTablero(); pintarRelojes();
+    if (acaba) animarFinal();
     $("ajz-estado").textContent = textoEstado();
     var juego = p.estado === "en_curso" && !!p.color;
     $("ajz-tablas").hidden = !juego; $("ajz-abandonar").hidden = !juego;
@@ -354,6 +395,7 @@
     if (partidaId === id) return;
     serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false;
     clearTimeout(tInicio); clearInterval(tReloj);
+    ocultarFinal(); document.body.classList.add("en-partida");
     chat.replaceChildren(); tablero.replaceChildren(); $("ajz-jugadas").replaceChildren(); delete $("ajz-jugadas").dataset.n;
     ["ajz-arriba", "ajz-abajo"].forEach(function (i) { $(i).replaceChildren(); delete $(i).dataset.firma; });
     $("ajz-estado").textContent = t("Cargando…"); jerr.textContent = ""; corona.hidden = true;
@@ -367,6 +409,7 @@
   function cerrar() {
     serie++; partidaId = null; P = null;
     clearTimeout(tJuego); clearInterval(tReloj);
+    ocultarFinal(); document.body.classList.remove("en-partida");
     $("ajz-juego").hidden = true; $("ajz-inicio").hidden = false;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* nada */ }
     consultar(); cargarVivo(); cargarTabla(); cargarAmigos(); cicloInicio();
@@ -422,13 +465,7 @@
     var v = $("ajz-msg").value.trim(); if (!v) return;
     enviar(v, "texto").then(function (ok) { if (ok) $("ajz-msg").value = ""; });
   });
-  function pintarSonido() { var b = $("ajz-sonido"); b.setAttribute("aria-pressed", String(!mudo)); b.textContent = t(mudo ? "Sin sonido" : "Sonido activado"); }
-  $("ajz-sonido").addEventListener("click", function () {
-    mudo = !mudo; try { localStorage.setItem("ajzMudo", mudo ? "1" : "0"); } catch (e) { /* nada */ }
-    pintarSonido(); sonar("mover");
-  });
-
-  pintarSonido(); pintarBoton();
+  pintarBoton();
   var m = location.hash.match(/^#partida=([0-9a-f-]{36})$/i);
   if (m) abrir(m[1]);
   else { cargarVivo(); cargarTabla(); cargarAmigos(); consultar(); cicloInicio(); }

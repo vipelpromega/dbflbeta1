@@ -139,6 +139,17 @@
           <div class="ajz-tablero-caja">
             <div class="ajz-tablero" id="ajz-tablero" role="grid" aria-label="Tablero de ajedrez"></div>
             <div class="ajz-corona" id="ajz-corona" role="dialog" aria-label="Elegir pieza de coronación" hidden></div>
+            <div class="ajz-final" id="ajz-final" role="dialog" aria-labelledby="ajz-final-t" hidden>
+              <div class="ajz-final-card">
+                <h2 id="ajz-final-t"></h2>
+                <p id="ajz-final-sub"></p>
+                <p class="ajz-final-elo" id="ajz-final-elo"></p>
+                <div class="ajz-final-acc">
+                  <button type="button" class="btn" id="ajz-final-revancha">Revancha</button>
+                  <button type="button" class="btn secondary" id="ajz-final-cerrar">Ver tablero</button>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="ajz-jugador" id="ajz-abajo"></div>
         </div>
@@ -146,7 +157,6 @@
         <aside class="card ajz-panel" aria-label="Partida">
           <div class="ajz-barra">
             <button type="button" class="btn secondary" id="ajz-salir">← Volver</button>
-            <button type="button" class="btn secondary" id="ajz-sonido" aria-pressed="true">Sonido</button>
           </div>
           <p class="ajz-estado" id="ajz-estado" role="status"></p>
           <p class="f-error" id="ajz-jerror" role="alert"></p>
