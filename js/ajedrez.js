@@ -197,13 +197,15 @@
     return b;
   }
   function nombreCasilla(i) { return "abcdefgh"[i % 8] + (8 - Math.floor(i / 8)); }
+  function casillaDe(n) { return (8 - +n[1]) * 8 + "abcdefgh".indexOf(n[0]); }
   function girado() { return P && P.color === "negras"; }
 
   function construirTablero() {
     tablero.replaceChildren(); casillas = [];
     for (var v = 0; v < 64; v++) {
       var i = girado() ? 63 - v : v, f = i % 8, r = Math.floor(i / 8);
-      var c = boton("ajz-c " + ((f + r) % 2 ? "osc" : "cla"), null, (function (n) { return function () { tocar(n); }; })(i));
+      var c = boton("ajz-c " + ((f + r) % 2 ? "osc" : "cla"), null, (function (n) { return function () { if (!arrastrado) tocar(n); }; })(i));
+      c.addEventListener("pointerdown", (function (n) { return function (ev) { agarrar(ev, n); }; })(i));
       c.dataset.n = nombreCasilla(i);
       if (v % 8 === 0) c.dataset.fila = 8 - r;
       if (v >= 56) c.dataset.col = "abcdefgh"[f];
@@ -213,17 +215,76 @@
   function pintarTablero() {
     var b = fenTablero(P.fen), ult = P.jugadas[P.jugadas.length - 1], turnoW = P.turno === "blancas";
     var destinos = sel == null ? [] : P.legales.filter(function (m) { return m.slice(0, 2) === nombreCasilla(sel); }).map(function (m) { return m.slice(2, 4); });
+    // la pieza soltada se ve en su destino mientras el servidor confirma la jugada
+    if (pendiente) { b[pendiente.d] = b[pendiente.o]; b[pendiente.o] = "."; }
+    tablero.classList.toggle("jugable", !enviando && P.legales.length > 0);
     casillas.forEach(function (c, i) {
       var pz = b[i], n = nombreCasilla(i);
       if (c.dataset.pz !== pz) { c.replaceChildren(); if (pz !== ".") c.appendChild(window.AjedrezPiezas.crear(pz)); c.dataset.pz = pz; }
       c.classList.toggle("ult", !!ult && (ult.slice(0, 2) === n || ult.slice(2, 4) === n));
       c.classList.toggle("sel", sel === i);
+      c.classList.toggle("movible", !enviando && P.legales.some(function (m) { return m.slice(0, 2) === n; }));
       c.classList.toggle("destino", destinos.indexOf(n) >= 0 && pz === ".");
       c.classList.toggle("presa", destinos.indexOf(n) >= 0 && pz !== ".");
       c.classList.toggle("jaque", P.jaque && pz === (turnoW ? "K" : "k"));
       c.setAttribute("aria-label", n + (pz === "." ? "" : ", " + t(NOMBRE[pz.toLowerCase()]) + " " + t(pz === pz.toUpperCase() ? "blanco" : "negro")) + (destinos.indexOf(n) >= 0 ? ", " + t("destino posible") : ""));
     });
   }
+  /* ---------- Agarrar y soltar (ratón y dedo); tocar dos casillas sigue funcionando ---------- */
+  var arrastre = null, arrastrado = false, pendiente = null;
+  function casillaEn(x, y) {
+    var n = document.elementFromPoint(x, y), c = n && n.closest ? n.closest(".ajz-c") : null;
+    return c && tablero.contains(c) ? casillas.indexOf(c) : -1;
+  }
+  function agarrar(ev, i) {
+    if (ev.button > 0 || arrastre || !P || enviando || !corona.hidden) return;
+    var n = nombreCasilla(i);
+    if (!P.legales.some(function (m) { return m.slice(0, 2) === n; })) return;
+    arrastre = { i: i, id: ev.pointerId, x: ev.clientX, y: ev.clientY, copia: null };
+    window.addEventListener("pointermove", mover);
+    window.addEventListener("pointerup", soltar);
+    window.addEventListener("pointercancel", soltarArrastre);
+  }
+  function mover(ev) {
+    var a = arrastre;
+    if (!a || ev.pointerId !== a.id) return;
+    if (!a.copia) {
+      if (Math.abs(ev.clientX - a.x) + Math.abs(ev.clientY - a.y) < 6) return;
+      var pz = casillas[a.i].querySelector(".pz");
+      if (!pz) return soltarArrastre();
+      var lado = casillas[a.i].getBoundingClientRect().width * 1.12;
+      a.copia = el("div", "ajz-mano");
+      a.copia.appendChild(pz.cloneNode(true));
+      a.copia.style.width = a.copia.style.height = lado + "px";
+      document.body.appendChild(a.copia);
+      sel = a.i; pintarTablero();
+      casillas[a.i].classList.add("levantada");
+    }
+    ev.preventDefault();
+    a.copia.style.transform = "translate(" + (ev.clientX - a.copia.offsetWidth / 2) + "px," + (ev.clientY - a.copia.offsetHeight / 2) + "px)";
+    var d = casillaEn(ev.clientX, ev.clientY);
+    casillas.forEach(function (c, k) { c.classList.toggle("encima", k === d); });
+  }
+  function soltarArrastre() {
+    var a = arrastre; arrastre = null;
+    window.removeEventListener("pointermove", mover);
+    window.removeEventListener("pointerup", soltar);
+    window.removeEventListener("pointercancel", soltarArrastre);
+    if (a && a.copia) a.copia.remove();
+    casillas.forEach(function (c) { c.classList.remove("encima", "levantada"); });
+    return a;
+  }
+  function soltar(ev) {
+    if (!arrastre || ev.pointerId !== arrastre.id) return;
+    var a = soltarArrastre();
+    if (!a.copia) return; // fue un toque: lo resuelve el clic
+    // que el clic que llega después de soltar no deshaga la selección
+    arrastrado = true; setTimeout(function () { arrastrado = false; }, 0);
+    var d = casillaEn(ev.clientX, ev.clientY);
+    if (d >= 0 && d !== a.i && P && P.legales.some(function (m) { return m.slice(0, 4) === nombreCasilla(a.i) + nombreCasilla(d); })) tocar(d);
+  }
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && arrastre) { soltarArrastre(); sel = null; if (P) pintarTablero(); } });
+
   function tocar(i) {
     if (!P || enviando || !P.legales.length) return;
     var n = nombreCasilla(i);
@@ -246,12 +307,14 @@
   function jugar(uci) {
     enviando = true; sel = null; jerr.textContent = "";
     var id = partidaId;
+    pendiente = { o: casillaDe(uci.slice(0, 2)), d: casillaDe(uci.slice(2, 4)) };
+    pintarTablero();
     A.ajedrez("mover", { p_id: id, p_uci: uci }).then(function (r) {
-      enviando = false;
+      enviando = false; pendiente = null;
       if (id !== partidaId) return;
       if (!r || !r.ok) { jerr.textContent = textoError(r); pintarTablero(); return; }
       recibir(r.partida);
-    }, function () { enviando = false; });
+    }, function () { enviando = false; pendiente = null; if (P) pintarTablero(); });
   }
 
   function reloj(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
@@ -329,6 +392,7 @@
     if (antes && antes.id === p.id && (p.jugadas.length < antes.jugadas.length || (antes.estado === "terminada" && p.estado === "en_curso"))) return;
     P = p; recibido = performance.now();
     if (!antes) construirTablero();
+    if (arrastre && !p.legales.length) { soltarArrastre(); sel = null; }
     var nuevas = antes && p.jugadas.length > antes.jugadas.length;
     if (nuevas) {
       sel = null; corona.hidden = true;
@@ -393,7 +457,7 @@
   }
   function abrir(id) {
     if (partidaId === id) return;
-    serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false;
+    soltarArrastre(); serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
     clearTimeout(tInicio); clearInterval(tReloj);
     ocultarFinal(); document.body.classList.add("en-partida");
     chat.replaceChildren(); tablero.replaceChildren(); $("ajz-jugadas").replaceChildren(); delete $("ajz-jugadas").dataset.n;
@@ -407,6 +471,7 @@
     cicloJuego();
   }
   function cerrar() {
+    soltarArrastre(); pendiente = null; enviando = false;
     serie++; partidaId = null; P = null;
     clearTimeout(tJuego); clearInterval(tReloj);
     ocultarFinal(); document.body.classList.remove("en-partida");
