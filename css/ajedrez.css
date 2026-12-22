@@ -105,6 +105,15 @@ body.en-partida .page > header { display: none; }
 body:has(.ajz-mano) { cursor: grabbing; }
 body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 
+/* Deslizamiento, jugada anticipada y capturas */
+.ajz-c.en-viaje { z-index: 2; }
+.ajz-c.previa { background-image: linear-gradient(rgba(214, 69, 120, .62), rgba(214, 69, 120, .62)); }
+.ajz-jugador .ajz-datos { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+.ajz-datos strong { width: 100%; }
+.ajz-comidas { display: flex; align-items: center; min-height: 22px; flex-wrap: wrap; }
+.ajz-comidas .pz { width: 22px; height: 22px; margin: 0 -4px 0 0; stroke-width: 6; }
+.ajz-comidas b { font-size: 12px; margin-left: 8px; }
+
 /* Final de partida */
 .ajz-marca { position: absolute; top: 3%; right: 3%; z-index: 2; width: 34%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(11px, 2vmin, 22px); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .45s .35s cubic-bezier(.2, 1.8, .4, 1) both; }
 .ajz-marca.gana { background: #2e9e5b; }
