@@ -193,6 +193,11 @@
           var res = x.resultado === "gana" ? "Victoria" : x.resultado === "pierde" ? "Derrota" : x.resultado === "tablas" ? "Tablas" : "Sin resultado";
           li.append(el("strong", "ajz-res ajz-res-" + (x.resultado || "nada"), t(res)), el("span", "ajz-jug", "vs " + x.rival.nombre),
             el("span", "ajz-dato", t(MOTIVO[x.motivo] || "") ), el("span", "ajz-dato", x.delta == null ? "" : (x.delta > 0 ? "+" : "") + x.delta));
+          if (x.jugadas) {
+            var rep = boton("btn secondary ajz-ver", t("Repasar"), function () { abrir(x.id); });
+            rep.setAttribute("aria-label", t("Repasar") + " vs " + x.rival.nombre);
+            li.appendChild(rep);
+          }
         }
         ol.appendChild(li);
       });
@@ -242,13 +247,59 @@
     return cap;
   }
   var VALOR = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  // repaso: null = posición actual; un número = cuántas jugadas se muestran
+  var repaso = null, INICIO = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+  function posicion(k) { var b = fenTablero(INICIO); P.jugadas.slice(0, k).forEach(function (u) { aplicarJugada(b, u); }); return b; }
+  function visible() { return repaso == null ? fenTablero(P.fen) : posicion(repaso); }
+  function irA(k) {
+    if (!P) return;
+    var n = P.jugadas.length, antes = repaso == null ? n : repaso;
+    k = Math.max(0, Math.min(n, k));
+    if (k === antes) return;
+    soltarArrastre(); ocultarFinal(); quitarMarcas(); sel = null; corona.hidden = true;
+    repaso = k === n ? null : k;
+    pintarTablero(); pintarCapturas(); pintarRepaso();
+    $("ajz-estado").textContent = textoEstado();
+    // un paso adelante o atrás se ve como un deslizamiento
+    if (k === antes + 1) { sonar("mover"); deslizarJugada(P.jugadas[k - 1]); }
+    else if (k === antes - 1) { sonar("mover"); var u = P.jugadas[k]; deslizar(casillaDe(u.slice(2, 4)), casillaDe(u.slice(0, 2))); }
+  }
+  function pintarRepaso() {
+    var n = P ? P.jugadas.length : 0, k = repaso == null ? n : repaso;
+    $("ajz-ini").disabled = $("ajz-ant").disabled = k === 0;
+    $("ajz-sig").disabled = $("ajz-fin").disabled = k === n;
+    var ol = $("ajz-jugadas");
+    ol.querySelectorAll("button").forEach(function (b) {
+      var aqui = +b.dataset.k === k;
+      b.classList.toggle("aqui", aqui);
+      if (aqui) { b.setAttribute("aria-current", "true"); if (repaso != null) ol.scrollTop = b.parentNode.offsetTop - ol.offsetTop - ol.clientHeight / 2; }
+      else b.removeAttribute("aria-current");
+    });
+  }
+  function quitarMarcas() {
+    casillas.forEach(function (c) {
+      c.classList.remove("cae", "gana", "tab");
+      var m = c.querySelector(".ajz-marca"); if (m) m.remove();
+    });
+  }
+  $("ajz-ini").addEventListener("click", function () { irA(0); });
+  $("ajz-ant").addEventListener("click", function () { irA((repaso == null ? P.jugadas.length : repaso) - 1); });
+  $("ajz-sig").addEventListener("click", function () { irA((repaso == null ? P.jugadas.length : repaso) + 1); });
+  $("ajz-fin").addEventListener("click", function () { irA(P.jugadas.length); });
+  document.addEventListener("keydown", function (ev) {
+    if (!P || ev.altKey || ev.ctrlKey || ev.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test((ev.target && ev.target.tagName) || "")) return;
+    var k = repaso == null ? P.jugadas.length : repaso;
+    var d = ev.key === "ArrowLeft" ? k - 1 : ev.key === "ArrowRight" ? k + 1 : ev.key === "Home" ? 0 : ev.key === "End" ? P.jugadas.length : null;
+    if (d == null) return;
+    ev.preventDefault(); irA(d);
+  });
   function pintarCapturas() {
-    var b = fenTablero("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"), comidas = { blancas: [], negras: [] };
-    P.jugadas.forEach(function (u) {
+    var b = fenTablero(INICIO), comidas = { blancas: [], negras: [] };
+    P.jugadas.slice(0, repaso == null ? P.jugadas.length : repaso).forEach(function (u) {
       var c = aplicarJugada(b, u);
       if (c !== ".") comidas[c === c.toUpperCase() ? "negras" : "blancas"].push(c);
     });
-    var dif = fenTablero(P.fen).reduce(function (s, c) { return c === "." ? s : s + (c === c.toUpperCase() ? 1 : -1) * VALOR[c.toLowerCase()]; }, 0);
+    var dif = visible().reduce(function (s, c) { return c === "." ? s : s + (c === c.toUpperCase() ? 1 : -1) * VALOR[c.toLowerCase()]; }, 0);
     ["ajz-arriba", "ajz-abajo"].forEach(function (id) {
       var caja = $(id), z = caja.querySelector(".ajz-comidas"), color = caja.dataset.color;
       if (!z) return;
@@ -275,7 +326,7 @@
   function deslizarJugada(u) {
     var o = casillaDe(u.slice(0, 2)), d = casillaDe(u.slice(2, 4));
     deslizar(o, d);
-    if (Math.abs(d - o) === 2 && fenTablero(P.fen)[d].toLowerCase() === "k") deslizar(d > o ? o + 3 : o - 4, d > o ? o + 1 : o - 1);
+    if (Math.abs(d - o) === 2 && (casillas[d].dataset.pz || "").toLowerCase() === "k") deslizar(d > o ? o + 3 : o - 4, d > o ? o + 1 : o - 1);
   }
 
   /* ---------- Jugada anticipada: se prepara en el turno del rival y sale sola si sigue siendo legal ---------- */
@@ -303,7 +354,7 @@
     return res;
   }
   function movimientos() {
-    if (!P || P.estado !== "en_curso") return [];
+    if (!P || P.estado !== "en_curso" || repaso != null) return [];
     if (!enviando && P.legales.length) return P.legales;
     return puedeAnticipar() ? alcances(fenTablero(P.fen)) : [];
   }
@@ -334,7 +385,7 @@
     }
   }
   function pintarTablero() {
-    var b = fenTablero(P.fen), ult = P.jugadas[P.jugadas.length - 1], turnoW = P.turno === "blancas";
+    var b = visible(), ult = P.jugadas[(repaso == null ? P.jugadas.length : repaso) - 1], turnoW = P.turno === "blancas";
     // la pieza soltada se ve en su destino mientras el servidor confirma la jugada
     if (pendiente) { b[pendiente.d] = b[pendiente.o]; b[pendiente.o] = "."; }
     var movs = movimientos(), anticipa = puedeAnticipar();
@@ -349,7 +400,7 @@
       c.classList.toggle("previa", !!previa && (previa.slice(0, 2) === n || previa.slice(2) === n));
       c.classList.toggle("destino", !anticipa && destinos.indexOf(n) >= 0 && pz === ".");
       c.classList.toggle("presa", !anticipa && destinos.indexOf(n) >= 0 && pz !== ".");
-      c.classList.toggle("jaque", P.jaque && pz === (turnoW ? "K" : "k"));
+      c.classList.toggle("jaque", repaso == null && P.jaque && pz === (turnoW ? "K" : "k"));
       c.setAttribute("aria-label", n + (pz === "." ? "" : ", " + t(NOMBRE[pz.toLowerCase()]) + " " + t(pz === pz.toUpperCase() ? "blanco" : "negro")) + (destinos.indexOf(n) >= 0 ? ", " + t("destino posible") : ""));
     });
   }
@@ -439,6 +490,7 @@
   function jugar(uci, animar) {
     enviando = true; sel = null; jerr.textContent = "";
     var id = partidaId;
+    if (repaso != null) { repaso = null; pintarTablero(); pintarCapturas(); pintarRepaso(); }
     pendiente = { o: casillaDe(uci.slice(0, 2)), d: casillaDe(uci.slice(2, 4)) };
     pintarTablero();
     if (animar !== false) deslizarJugada(uci);
@@ -473,6 +525,7 @@
     }
   }
   function textoEstado() {
+    if (repaso != null) return t("Repaso") + ": " + repaso + " / " + P.jugadas.length;
     if (P.estado === "en_curso") {
       if (!P.color) return t(P.turno === "blancas" ? "Juegan las blancas" : "Juegan las negras") + (P.jaque ? " · " + t("jaque") : "");
       return t(P.turno === P.color ? "Tu turno" : "Turno del rival") + (P.jaque ? " · " + t("jaque") : "") + (previa ? " · " + t("jugada preparada") : "");
@@ -535,13 +588,13 @@
       sonar(p.jaque ? "jaque" : fenTablero(antes.fen)[idx] !== "." ? "captura" : "mover");
     }
     var acaba = antes && antes.estado === "en_curso" && p.estado === "terminada";
-    if (acaba) { sonar("fin"); corona.hidden = true; sel = null; }
+    if (acaba) { sonar("fin"); corona.hidden = true; sel = null; repaso = null; }
     var abajo = girado() ? "negras" : "blancas";
     pintarJugador($("ajz-abajo"), abajo); pintarJugador($("ajz-arriba"), abajo === "blancas" ? "negras" : "blancas");
     pintarTablero(); pintarRelojes(); pintarCapturas();
     // la jugada propia ya se animó (o se soltó con la mano): solo se desliza la ajena
     var movio = p.turno === "blancas" ? "negras" : "blancas";
-    if (nuevas && movio !== p.color) deslizarJugada(p.jugadas[p.jugadas.length - 1]);
+    if (nuevas && repaso == null && movio !== p.color) deslizarJugada(p.jugadas[p.jugadas.length - 1]);
     if (acaba) animarFinal();
     $("ajz-estado").textContent = textoEstado();
     if (previa && p.estado === "en_curso" && p.turno === p.color) lanzarPrevia();
@@ -556,11 +609,16 @@
       ol.dataset.n = p.jugadas.length; ol.replaceChildren();
       for (var i = 0; i < p.jugadas.length; i += 2) {
         var li = el("li");
-        [p.jugadas[i], p.jugadas[i + 1]].forEach(function (m) { if (m) li.appendChild(el("span", null, m.slice(0, 2) + "–" + m.slice(2, 4) + (m[4] ? "=" + m[4].toUpperCase() : ""))); });
+        [p.jugadas[i], p.jugadas[i + 1]].forEach(function (m, lado) {
+          if (!m) return;
+          var k = i + lado + 1, b = boton("ajz-jugada", m.slice(0, 2) + "–" + m.slice(2, 4) + (m[4] ? "=" + m[4].toUpperCase() : ""), function () { irA(k); });
+          b.dataset.k = k; li.appendChild(b);
+        });
         ol.appendChild(li);
       }
-      ol.scrollTop = ol.scrollHeight;
+      if (repaso == null) ol.scrollTop = ol.scrollHeight;
     }
+    pintarRepaso();
   }
   function pintarChat(ms, primera) {
     var abajo = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40, ajeno = false;
@@ -596,7 +654,7 @@
   }
   function abrir(id) {
     if (partidaId === id) return;
-    soltarArrastre(); previa = null; clearTimeout(tPrevia); serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
+    soltarArrastre(); previa = null; clearTimeout(tPrevia); repaso = null; serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
     clearTimeout(tInicio); clearInterval(tReloj);
     lanzando = false; intento++; ocupado = false; pintarCapa();
     ocultarFinal(); document.body.classList.add("en-partida");

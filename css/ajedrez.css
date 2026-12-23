@@ -90,7 +90,14 @@ body.en-partida .page > header { display: none; }
 .ajz-oferta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 2px solid #4c8dff; border-radius: 10px; }
 .ajz-panel .ajz-acc { margin: 0; }
 .ajz-jugadas { margin: 0; padding: 6px 0 6px 2.6em; max-height: 140px; overflow-y: auto; border-block: 1px solid var(--ajz-linea); font-variant-numeric: tabular-nums; min-height: 34px; }
-.ajz-jugadas li span { display: inline-block; width: 6.5em; }
+.ajz-jugada { width: 6.5em; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 6px; padding: 1px 6px; cursor: pointer; }
+.ajz-jugada:hover { background: rgba(128, 128, 128, .18); }
+.ajz-jugada.aqui { background: rgba(76, 141, 255, .28); font-weight: 700; }
+.ajz-repaso { display: grid; grid-template-columns: repeat(4, 38px); gap: 4px; }
+.ajz-repaso .btn { display: flex; justify-content: center; padding-inline: 0; }
+.ajz-repaso svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ajz-repaso .btn:disabled { opacity: .35; }
+.ajz-ver { margin-left: auto; flex: none; }
 .ajz-chat { list-style: none; margin: 0; padding: 0; height: 150px; overflow-y: auto; font-size: 14px; overflow-wrap: anywhere; }
 .ajz-chat li.emoji span { font-size: 20px; }
 .ajz-emojis { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -127,7 +134,9 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 @keyframes ajz-infinito { 0.0% { transform: translate(0%, 0%); } 4.17% { transform: translate(60%, 42%); } 8.33% { transform: translate(115%, 74%); } 12.5% { transform: translate(163%, 85%); } 16.67% { transform: translate(199%, 74%); } 20.83% { transform: translate(222%, 42%); } 25.0% { transform: translate(230%, 0%); } 29.17% { transform: translate(222%, -42%); } 33.33% { transform: translate(199%, -74%); } 37.5% { transform: translate(163%, -85%); } 41.67% { transform: translate(115%, -74%); } 45.83% { transform: translate(60%, -43%); } 50.0% { transform: translate(0%, 0%); } 54.17% { transform: translate(-60%, 42%); } 58.33% { transform: translate(-115%, 74%); } 62.5% { transform: translate(-163%, 85%); } 66.67% { transform: translate(-199%, 74%); } 70.83% { transform: translate(-222%, 42%); } 75.0% { transform: translate(-230%, 0%); } 79.17% { transform: translate(-222%, -42%); } 83.33% { transform: translate(-199%, -74%); } 87.5% { transform: translate(-163%, -85%); } 91.67% { transform: translate(-115%, -74%); } 95.83% { transform: translate(-60%, -43%); } 100.0% { transform: translate(0%, 0%); } }
 .ajz-capa-card p { margin: 16px 0 14px; font-size: 15px; font-weight: 500; }
 .ajz-capa-card .btn.secondary { color: #d5dbe8; background: #151b2a; border-color: #2c3549; }
-@media (prefers-reduced-motion: reduce) { .ajz-lupa, 
+@media (prefers-reduced-motion: reduce) { .ajz-lupa, .ajz-capa, .ajz-capa-card { animation: none; } }
+
+
 /* Final de partida */
 .ajz-marca { position: absolute; top: 3%; right: 3%; z-index: 2; width: 34%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(11px, 2vmin, 22px); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .45s .35s cubic-bezier(.2, 1.8, .4, 1) both; }
 .ajz-marca.gana { background: #2e9e5b; }

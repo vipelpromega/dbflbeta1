@@ -301,6 +301,7 @@ La tarjeta de Aplicaciones abre `ajedrez.html`.
 - **Fluidez:** la jugada se desliza, junto a cada jugador salen sus capturas y la ventaja de material, y puedes preparar una **jugada anticipada** en el turno del rival (sale sola si sigue siendo legal; se cancela con un clic en otra casilla, clic derecho o Esc).
 - **Reglas en el servidor:** enroque, captura al paso, coronación, mate, ahogado, material insuficiente, 50 movimientos y triple repetición. Cada jugada se valida en Supabase.
 - **Durante la partida:** abandonar, ofrecer tablas, revancha, chat (120 caracteres) y reacciones.
+- **Repaso:** botones ⏮ ◀ ▶ ⏭, flechas del teclado o clic en cualquier jugada para recorrer la partida, en curso o terminada; desde **Mi historial**, el botón **Repasar** (las partidas se guardan 90 días).
 - **Partidas en vivo:** cualquiera puede mirarlas, incluidos invitados (sin ver los @usuario ni escribir).
 - **Clasificación e historial:** puntos Elo (empiezan en 1200) y ganadas/tablas/perdidas, también en el perfil.
 - **Avisos:** el bot @dbfl escribe cuando es tu turno y no tienes la partida abierta (un aviso por ausencia), y al recibir un reto o revancha.

@@ -158,6 +158,12 @@
         <aside class="card ajz-panel" aria-label="Partida">
           <div class="ajz-barra">
             <button type="button" class="btn secondary" id="ajz-salir">← Volver</button>
+          <div class="ajz-repaso" role="group" aria-label="Repasar la partida">
+            <button type="button" class="btn secondary" id="ajz-ini" aria-label="Ir al inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>
+            <button type="button" class="btn secondary" id="ajz-ant" aria-label="Jugada anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l-9 7 9 7z"/></svg></button>
+            <button type="button" class="btn secondary" id="ajz-sig" aria-label="Jugada siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l9 7-9 7z"/></svg></button>
+            <button type="button" class="btn secondary" id="ajz-fin" aria-label="Ir a la última jugada"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l9 7-9 7z"/></svg></button>
+          </div>
           </div>
           <p class="ajz-estado" id="ajz-estado" role="status"></p>
           <p class="f-error" id="ajz-jerror" role="alert"></p>
