@@ -78,7 +78,7 @@
     n.hidden = !cola;
     if (!cola) return;
     var mios = cola.modos[modoElegido()] || 0;
-    var txt = t("Jugadores en cola") + ": " + cola.total + (cola.total ? " (" + mios + " " + t("con tu reloj") + ")" : "");
+    var txt = t("En cola") + ": " + cola.total + (cola.total ? " (" + mios + " " + t("en el mismo tipo") + ")" : "");
     if (n.textContent !== txt) n.textContent = txt;
   }
   $("ajz-modos").addEventListener("change", function () { pintarCola(); });
