@@ -5803,6 +5803,13 @@ begin
   return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_vista(par, v.id, true, true));
 end $$;
 
+-- Cuántos jugadores esperan rival: en total y por modo de reloj
+create or replace function privado.ajz_en_cola() returns jsonb language sql security definer set search_path = '' as $$
+  select jsonb_build_object('total', coalesce(sum(n), 0), 'modos', coalesce(jsonb_object_agg(modo, n), '{}'::jsonb))
+    from (select modo, count(*)::int as n from public.ajedrez_cola where visto >= now() - interval '40 seconds' group by modo) s;
+$$;
+revoke all on function privado.ajz_en_cola() from public, anon, authenticated;
+
 -- Estado de «yo»: nada, buscando o en partida, más los retos recibidos y enviados (sirve de latido)
 create or replace function public.ajedrez_estado(p_token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -5818,7 +5825,7 @@ begin
     if found then est := 'buscando'; end if;
   end if;
   select * into el from public.ajedrez_elo where usuario_id = v.id;
-  r := jsonb_build_object('ok', true, 'estado', est, 'modo', md,
+  r := jsonb_build_object('ok', true, 'estado', est, 'modo', md, 'en_cola', privado.ajz_en_cola(),
     'elo', coalesce(el.elo, 1200), 'ganadas', coalesce(el.ganadas, 0), 'empatadas', coalesce(el.empatadas, 0), 'perdidas', coalesce(el.perdidas, 0),
     'recibidos', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'modo', t.modo, 'revancha', t.revancha_de is not null,
           'de', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', u.usuario)) order by t.creado)
@@ -6056,7 +6063,7 @@ begin
   v_miembro := v.id is not null;
   if not v_miembro and p_token is not null and p_token <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   perform privado.ajedrez_limpiar();
-  return jsonb_build_object('ok', true, 'partidas', coalesce((
+  return jsonb_build_object('ok', true, 'en_cola', privado.ajz_en_cola(), 'partidas', coalesce((
     select jsonb_agg(x order by (x ->> 'creada') desc) from (
       select jsonb_build_object('id', p.id, 'creada', p.creada, 'modo', p.modo, 'jugadas', cardinality(p.jugadas),
         'blancas', jsonb_build_object('id', b.id, 'nombre', b.nombre, 'avatar', b.avatar, 'usuario', case when v_miembro then b.usuario end),

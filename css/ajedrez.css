@@ -15,6 +15,7 @@ body.pagina-ajedrez { --content-w: 1800px; --ajz-linea: var(--border, rgba(128, 
 .ajz-modos input:checked + span { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; font-weight: 600; }
 .ajz-modos input:focus-visible + span { outline: 2px solid #4c8dff; outline-offset: 2px; }
 .ajz-modos:disabled { opacity: .5; }
+.ajz-cola { align-self: center; font-size: 14px; opacity: .8; }
 .ajz-acc { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .ajz-acc .btn { display: inline-flex; align-items: center; gap: 8px; }
 .ajz-acc .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -118,11 +119,12 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 .ajz-capa { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(6, 10, 22, .68); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: ajz-aparece .25s both; }
 .ajz-capa[hidden] { display: none; }
 .ajz-capa-card { width: min(100%, 820px); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: clamp(16px, 3vw, 32px); text-align: center; border-radius: 22px; background: #0f1a33; color: #eef3ff; border: 1px solid rgba(169, 196, 240, .3); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); animation: ajz-sube .45s cubic-bezier(.2, 1.3, .4, 1) both; }
-.ajz-mapa { position: relative; border-radius: 14px; overflow: hidden; background-color: #0a1226; background-image: linear-gradient(rgba(169, 196, 240, .1) 1px, transparent 1px), linear-gradient(90deg, rgba(169, 196, 240, .1) 1px, transparent 1px); background-size: 8.333% 16.66%; }
+.ajz-mapa { position: relative; }
 .ajz-mapa img { display: block; width: 100%; height: auto; }
-.ajz-lupa { position: absolute; width: 17%; aspect-ratio: 1; left: 12%; top: 18%; animation: ajz-recorre 9s ease-in-out infinite; }
+/* la lupa gira en círculo sobre el mapa, sin inclinarse */
+.ajz-lupa { position: absolute; width: 17%; aspect-ratio: 1; left: 41.5%; top: 28%; animation: ajz-orbita 4.5s linear infinite; }
 .ajz-lupa svg { width: 100%; height: 100%; fill: rgba(255, 255, 255, .14); stroke: #fff; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
-@keyframes ajz-recorre { 0%, 100% { left: 12%; top: 18%; } 20% { left: 26%; top: 52%; } 40% { left: 45%; top: 12%; } 60% { left: 74%; top: 56%; } 80% { left: 66%; top: 20%; } }
+@keyframes ajz-orbita { from { transform: rotate(0deg) translateX(105%) rotate(0deg); } to { transform: rotate(360deg) translateX(105%) rotate(-360deg); } }
 .ajz-ping { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #ffcf4d; animation: ajz-ping 2.2s ease-out infinite; }
 .ajz-ping.p1 { left: 21%; top: 30%; }
 .ajz-ping.p2 { left: 32%; top: 72%; animation-delay: .9s; }
@@ -132,7 +134,7 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 @keyframes ajz-ping { 0% { box-shadow: 0 0 0 0 rgba(255, 207, 77, .8); } 100% { box-shadow: 0 0 0 22px rgba(255, 207, 77, 0); } }
 .ajz-capa-card p { margin: 20px 0 16px; font-size: clamp(17px, 2.6vw, 24px); font-weight: 600; }
 .ajz-capa-card .btn.secondary { color: #eef3ff; background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .25); }
-@media (prefers-reduced-motion: reduce) { .ajz-lupa, .ajz-ping, .ajz-capa, .ajz-capa-card { animation: none; } .ajz-lupa { left: 42%; top: 28%; } }
+@media (prefers-reduced-motion: reduce) { .ajz-lupa, .ajz-ping, .ajz-capa, .ajz-capa-card { animation: none; } }
 
 /* Final de partida */
 .ajz-marca { position: absolute; top: 3%; right: 3%; z-index: 2; width: 34%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(11px, 2vmin, 22px); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .45s .35s cubic-bezier(.2, 1.8, .4, 1) both; }

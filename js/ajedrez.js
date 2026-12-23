@@ -71,6 +71,17 @@
     else if (estado === "partida") texto.textContent = t("Ya tienes una partida en curso.");
     else texto.textContent = t("Busca un rival conectado y empieza una partida.");
   }
+  var cola = null;
+  function pintarCola(nueva) {
+    if (nueva) cola = nueva;
+    var n = $("ajz-cola");
+    n.hidden = !cola;
+    if (!cola) return;
+    var mios = cola.modos[modoElegido()] || 0;
+    var txt = t("Jugadores en cola") + ": " + cola.total + (cola.total ? " (" + mios + " " + t("con tu reloj") + ")" : "");
+    if (n.textContent !== txt) n.textContent = txt;
+  }
+  $("ajz-modos").addEventListener("change", function () { pintarCola(); });
   function pintarRetos(r) {
     var ul = $("ajz-retos"); ul.replaceChildren();
     (r.recibidos || []).forEach(function (x) {
@@ -96,7 +107,7 @@
     estado = r.estado || "nada";
     miPartida = estado === "partida" ? r.partida.id : null;
     enviadosAntes = (r.enviados || []).length;
-    pintarRetos(r); pintarBoton();
+    pintarRetos(r); pintarBoton(); pintarCola(r.en_cola);
     $("ajz-tabla-resumen").textContent = "Elo " + r.elo + " · " + r.ganadas + " " + t("ganadas") + " · " + r.empatadas + " " + t("tablas") + " · " + r.perdidas + " " + t("perdidas");
     if (estado === "partida" && esperaba && !partidaId) abrir(miPartida);
   }
@@ -155,6 +166,7 @@
     return A.ajedrez("en_vivo").then(function (r) {
       if (!r || !r.ok) return;
       lista.replaceChildren();
+      pintarCola(r.en_cola);
       var ps = r.partidas || [];
       vacio.hidden = ps.length > 0;
       ps.forEach(function (p) {

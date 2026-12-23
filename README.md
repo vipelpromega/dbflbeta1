@@ -296,7 +296,7 @@ Nueva sección en la barra lateral (`aplicaciones.html`, `css/aplicaciones.css`)
 ### Ajedrez
 La tarjeta de Aplicaciones abre `ajedrez.html`.
 
-- **Jugar:** buscar partida (sin reloj, 3, 5 o 10 min; solo empareja el mismo reloj) o **retar a un amigo** desde la misma página (el reto caduca en 10 minutos). Mientras busca, se muestra una tarjeta con un mapa del mundo y una lupa.
+- **Jugar:** buscar partida (sin reloj, 3, 5 o 10 min; solo empareja el mismo reloj) o **retar a un amigo** desde la misma página (el reto caduca en 10 minutos). Mientras busca, se muestra una tarjeta con un mapa del mundo y una lupa. Junto al botón se ve cuántos jugadores hay en cola.
 - **Tablero:** piezas propias en SVG que se agarran y sueltan (ratón o dedo; también se puede tocar origen y destino), puntos en las jugadas posibles, último movimiento y jaque resaltados, tablero girado para las negras, elección de pieza al coronar sonidos y animación al terminar (jaque mate, tablas, abandono o tiempo) con tarjeta de resultado. Durante la partida se oculta el título para agrandar el tablero.
 - **Fluidez:** la jugada se desliza, junto a cada jugador salen sus capturas y la ventaja de material, y puedes preparar una **jugada anticipada** en el turno del rival (sale sola si sigue siendo legal; se cancela con un clic en otra casilla, clic derecho o Esc).
 - **Reglas en el servidor:** enroque, captura al paso, coronación, mate, ahogado, material insuficiente, 50 movimientos y triple repetición. Cada jugada se valida en Supabase.
