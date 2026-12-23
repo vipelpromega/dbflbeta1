@@ -114,6 +114,26 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 .ajz-comidas .pz { width: 22px; height: 22px; margin: 0 -4px 0 0; stroke-width: 6; }
 .ajz-comidas b { font-size: 12px; margin-left: 8px; }
 
+/* Buscando rival: tarjeta flotante con el mapa y la lupa */
+.ajz-capa { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(6, 10, 22, .68); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: ajz-aparece .25s both; }
+.ajz-capa[hidden] { display: none; }
+.ajz-capa-card { width: min(100%, 820px); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: clamp(16px, 3vw, 32px); text-align: center; border-radius: 22px; background: #0f1a33; color: #eef3ff; border: 1px solid rgba(169, 196, 240, .3); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); animation: ajz-sube .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+.ajz-mapa { position: relative; border-radius: 14px; overflow: hidden; background-color: #0a1226; background-image: linear-gradient(rgba(169, 196, 240, .1) 1px, transparent 1px), linear-gradient(90deg, rgba(169, 196, 240, .1) 1px, transparent 1px); background-size: 8.333% 16.66%; }
+.ajz-mapa img { display: block; width: 100%; height: auto; }
+.ajz-lupa { position: absolute; width: 17%; aspect-ratio: 1; left: 12%; top: 18%; animation: ajz-recorre 9s ease-in-out infinite; }
+.ajz-lupa svg { width: 100%; height: 100%; fill: rgba(255, 255, 255, .14); stroke: #fff; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
+@keyframes ajz-recorre { 0%, 100% { left: 12%; top: 18%; } 20% { left: 26%; top: 52%; } 40% { left: 45%; top: 12%; } 60% { left: 74%; top: 56%; } 80% { left: 66%; top: 20%; } }
+.ajz-ping { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #ffcf4d; animation: ajz-ping 2.2s ease-out infinite; }
+.ajz-ping.p1 { left: 21%; top: 30%; }
+.ajz-ping.p2 { left: 32%; top: 72%; animation-delay: .9s; }
+.ajz-ping.p3 { left: 52%; top: 24%; animation-delay: .4s; }
+.ajz-ping.p4 { left: 74%; top: 39%; animation-delay: 1.3s; }
+.ajz-ping.p5 { left: 87%; top: 80%; animation-delay: 1.7s; }
+@keyframes ajz-ping { 0% { box-shadow: 0 0 0 0 rgba(255, 207, 77, .8); } 100% { box-shadow: 0 0 0 22px rgba(255, 207, 77, 0); } }
+.ajz-capa-card p { margin: 20px 0 16px; font-size: clamp(17px, 2.6vw, 24px); font-weight: 600; }
+.ajz-capa-card .btn.secondary { color: #eef3ff; background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .25); }
+@media (prefers-reduced-motion: reduce) { .ajz-lupa, .ajz-ping, .ajz-capa, .ajz-capa-card { animation: none; } .ajz-lupa { left: 42%; top: 28%; } }
+
 /* Final de partida */
 .ajz-marca { position: absolute; top: 3%; right: 3%; z-index: 2; width: 34%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(11px, 2vmin, 22px); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .45s .35s cubic-bezier(.2, 1.8, .4, 1) both; }
 .ajz-marca.gana { background: #2e9e5b; }

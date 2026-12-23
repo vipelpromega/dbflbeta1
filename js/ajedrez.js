@@ -51,7 +51,15 @@
   var estado = "nada", miPartida = null, ocupado = false, tInicio = null, vistaTabla = "rank", amigosCargados = false;
 
   function modoElegido() { var r = document.querySelector('input[name="ajz-modo"]:checked'); return r ? r.value : "sin"; }
+  var lanzando = false, intento = 0;
+  function pintarCapa() {
+    var capa = $("ajz-capa"), ver = !partidaId && (lanzando || estado === "buscando");
+    if (capa.hidden !== ver) return;
+    capa.hidden = !ver;
+    if (ver) $("ajz-capa-cancelar").focus(); else if (!partidaId) btn.focus({ preventScroll: true });
+  }
   function pintarBoton() {
+    pintarCapa();
     btn.classList.toggle("ajz-buscando", estado === "buscando");
     btn.disabled = estado !== "nada" || ocupado || !miembro;
     btn.querySelector("span").textContent = t(estado === "buscando" ? "Buscando partida…" : "Buscar partida");
@@ -97,16 +105,29 @@
 
   btn.addEventListener("click", function () {
     if (btn.disabled) return;
-    ocupado = true; err.textContent = ""; pintarBoton();
+    var yo = ++intento, desde = Date.now();
+    ocupado = true; lanzando = true; err.textContent = ""; pintarBoton();
     A.ajedrez("buscar", { p_modo: modoElegido() }).then(function (r) {
+      if (yo !== intento) { if (r && r.ok && r.estado === "buscando") A.ajedrez("cancelar"); return; } // se canceló mientras tanto
       ocupado = false;
-      if (!r || !r.ok) { err.textContent = textoError(r); return pintarBoton(); }
-      estado = r.estado; pintarBoton();
-      if (estado === "partida") abrir(r.partida.id);
-    }, function () { ocupado = false; pintarBoton(); });
+      if (!r || !r.ok) { lanzando = false; err.textContent = textoError(r); return pintarBoton(); }
+      if (r.estado !== "partida") { lanzando = false; estado = r.estado; return pintarBoton(); }
+      // rival al instante: la tarjeta se ve un momento antes de abrir la partida
+      setTimeout(function () {
+        if (yo !== intento) return;
+        lanzando = false; estado = "partida"; miPartida = r.partida.id; pintarBoton(); abrir(r.partida.id);
+      }, Math.max(0, 1500 - (Date.now() - desde)));
+    }, function () { if (yo === intento) { ocupado = false; lanzando = false; pintarBoton(); } });
   });
-  cancelar.addEventListener("click", function () {
-    A.ajedrez("cancelar").then(function (r) { if (r && r.ok) { estado = "nada"; err.textContent = ""; pintarBoton(); } else err.textContent = textoError(r); });
+  function cancelarBusqueda() {
+    intento++; lanzando = false; ocupado = false; estado = "nada"; err.textContent = ""; pintarBoton();
+    A.ajedrez("cancelar").then(function (r) { if (!r || !r.ok) err.textContent = textoError(r); consultar(); });
+  }
+  cancelar.addEventListener("click", cancelarBusqueda);
+  $("ajz-capa-cancelar").addEventListener("click", cancelarBusqueda);
+  $("ajz-capa").addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") cancelarBusqueda();
+    else if (ev.key === "Tab") { ev.preventDefault(); $("ajz-capa-cancelar").focus(); }
   });
   volver.addEventListener("click", function () { if (miPartida) abrir(miPartida); });
 
@@ -565,6 +586,7 @@
     if (partidaId === id) return;
     soltarArrastre(); previa = null; clearTimeout(tPrevia); serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
     clearTimeout(tInicio); clearInterval(tReloj);
+    lanzando = false; intento++; ocupado = false; pintarCapa();
     ocultarFinal(); document.body.classList.add("en-partida");
     chat.replaceChildren(); tablero.replaceChildren(); $("ajz-jugadas").replaceChildren(); delete $("ajz-jugadas").dataset.n;
     ["ajz-arriba", "ajz-abajo"].forEach(function (i) { $(i).replaceChildren(); delete $(i).dataset.firma; });
