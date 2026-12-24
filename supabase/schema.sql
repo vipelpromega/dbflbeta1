@@ -5764,10 +5764,10 @@ declare turno text := split_part(par.fen, ' ', 2); col text; jb jsonb; jn jsonb;
 begin
   col := case when par.blancas = p_yo then 'blancas' when par.negras = p_yo then 'negras' else null end;
   select jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', case when p_miembro then u.usuario end,
-           'elo', coalesce(e.elo, 1200)) || case when p_av then jsonb_build_object('avatar', u.avatar) else '{}'::jsonb end
+           'elo', coalesce(e.elo, 1200)) || case when p_av then jsonb_build_object('avatar', u.avatar, 'roles', privado.roles_de(u.id)) else '{}'::jsonb end
     into jb from public.usuarios u left join public.ajedrez_elo e on e.usuario_id = u.id where u.id = par.blancas;
   select jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', case when p_miembro then u.usuario end,
-           'elo', coalesce(e.elo, 1200)) || case when p_av then jsonb_build_object('avatar', u.avatar) else '{}'::jsonb end
+           'elo', coalesce(e.elo, 1200)) || case when p_av then jsonb_build_object('avatar', u.avatar, 'roles', privado.roles_de(u.id)) else '{}'::jsonb end
     into jn from public.usuarios u left join public.ajedrez_elo e on e.usuario_id = u.id where u.id = par.negras;
   return jsonb_build_object(
     'id', par.id, 'estado', par.estado, 'creada', par.creada, 'modo', par.modo, 'fen', par.fen,

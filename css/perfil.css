@@ -162,3 +162,18 @@ body.pagina-perfil { --content-w: 1040px; }
 .perfil-pensamiento-input { width: 100%; min-width: 180px; font: inherit; color: inherit; background: transparent; border: 0; outline: 0; padding: 0; }
 .perfil-banner img { animation: m-fundido .5s ease both; }
 .perfil-card.con-pensamiento .perfil-cab { transition: margin-top .3s var(--ease-out, ease); }
+
+/* Tarjeta flotante con el Elo de ajedrez */
+.perfil-elo-btn { margin-top: 12px; align-self: flex-start; }
+.perfil-elo-btn[hidden] { display: none; }
+.perfil-elo { padding: 0; border: 1px solid var(--border); border-radius: 14px; width: min(92vw, 340px); background: var(--flyout); color: var(--text); box-shadow: var(--shadow-dialog, 0 18px 50px rgba(0, 0, 0, .4)); }
+.perfil-elo::backdrop { background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.perfil-elo-card { padding: 20px; text-align: center; }
+.perfil-elo-card h2 { margin: 0; font-size: 16px; }
+.perfil-elo-n { margin: 6px 0 12px; font-size: 48px; font-weight: 700; line-height: 1.1; }
+.perfil-elo-card dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.perfil-elo-card dl div { border: 1px solid var(--border); border-radius: 8px; padding: 8px 4px; }
+.perfil-elo-card dt { font-size: 12px; color: var(--muted); }
+.perfil-elo-card dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
+.perfil-elo-acc { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+.perfil-elo-acc a { text-decoration: none; }

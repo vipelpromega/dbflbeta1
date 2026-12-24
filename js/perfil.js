@@ -177,19 +177,28 @@
     });
     caja.hidden = !caja.children.length;
   }
-  // Línea de ajedrez bajo el nombre (solo si la persona ha terminado alguna partida)
-  var ajedrezDe = null;
+  // Ajedrez: un botón del perfil abre una tarjeta flotante con el Elo
+  var ajedrezDe = null, ajedrez = null;
   function pintarAjedrez(usuario) {
     if (!usuario || ajedrezDe === usuario || !A.ajedrezResumen) return;
     ajedrezDe = usuario;
     A.ajedrezResumen(usuario).then(function (r) {
-      var viejo = document.getElementById("perfil-ajedrez"); if (viejo) viejo.remove();
-      if (!r || !r.ok || !(r.ganadas + r.empatadas + r.perdidas)) return;
-      var p = document.createElement("p"); p.id = "perfil-ajedrez"; p.className = "perfil-usuario";
-      p.textContent = t("Ajedrez:") + " Elo " + r.elo + " · " + r.ganadas + " " + t("ganadas") + " · " + r.empatadas + " " + t("tablas") + " · " + r.perdidas + " " + t("perdidas");
-      $("perfil-usuario").after(p);
+      if (!r || !r.ok) { ajedrezDe = null; return; }
+      ajedrez = r;
+      $("perfil-elo-btn").hidden = false;
     });
   }
+  $("perfil-elo-btn").addEventListener("click", function () {
+    if (!ajedrez) return;
+    $("perfil-elo-n").textContent = ajedrez.elo;
+    $("perfil-elo-g").textContent = ajedrez.ganadas;
+    $("perfil-elo-e").textContent = ajedrez.empatadas;
+    $("perfil-elo-p").textContent = ajedrez.perdidas;
+    $("perfil-elo-nada").hidden = !!(ajedrez.ganadas + ajedrez.empatadas + ajedrez.perdidas);
+    $("perfil-elo").showModal();
+  });
+  $("perfil-elo-cerrar").addEventListener("click", function () { $("perfil-elo").close(); });
+  $("perfil-elo").addEventListener("click", function (ev) { if (ev.target === $("perfil-elo")) $("perfil-elo").close(); });
 
   function pintar(r) {
     var p = r.perfil; idPerfil = p.id; nombrePerfil = p.nombre; perfilActual = p;

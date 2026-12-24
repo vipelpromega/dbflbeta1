@@ -136,6 +136,23 @@
           </button>
           <span class="perfil-roles-fila" id="perfil-roles-fila" role="list" aria-label="Roles" hidden></span>
         </div>
+        <button type="button" class="btn secondary perfil-elo-btn" id="perfil-elo-btn" aria-haspopup="dialog" hidden>♞ Elo de ajedrez</button>
+        <dialog class="perfil-elo" id="perfil-elo" aria-labelledby="perfil-elo-t">
+          <div class="perfil-elo-card">
+            <h2 id="perfil-elo-t">Elo de ajedrez</h2>
+            <p class="perfil-elo-n" id="perfil-elo-n"></p>
+            <dl>
+              <div><dt>Ganadas</dt><dd id="perfil-elo-g"></dd></div>
+              <div><dt>Tablas</dt><dd id="perfil-elo-e"></dd></div>
+              <div><dt>Perdidas</dt><dd id="perfil-elo-p"></dd></div>
+            </dl>
+            <p class="nota" id="perfil-elo-nada" hidden>Todavía no ha terminado ninguna partida.</p>
+            <div class="perfil-elo-acc">
+              <a class="btn" href="ajedrez.html">Ir al ajedrez</a>
+              <button type="button" class="btn secondary" id="perfil-elo-cerrar">Cerrar</button>
+            </div>
+          </div>
+        </dialog>
         <dl class="perfil-extra" id="perfil-extra" hidden>
           <div><dt>Miembro desde</dt><dd id="perfil-desde"></dd></div>
           <div id="perfil-cumple-fila" hidden><dt>Cumpleaños</dt><dd id="perfil-cumple"></dd></div>

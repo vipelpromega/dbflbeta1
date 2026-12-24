@@ -303,7 +303,7 @@ La tarjeta de Aplicaciones abre `ajedrez.html`.
 - **Durante la partida:** abandonar, ofrecer tablas, revancha, chat (120 caracteres) y reacciones.
 - **Repaso:** botones ⏮ ◀ ▶ ⏭, flechas del teclado o clic en cualquier jugada para recorrer la partida, en curso o terminada; desde **Mi historial**, el botón **Repasar** (las partidas se guardan 90 días).
 - **Partidas en vivo:** cualquiera puede mirarlas, incluidos invitados (sin ver los @usuario ni escribir).
-- **Clasificación e historial:** puntos Elo (empiezan en 1200) y ganadas/tablas/perdidas, también en el perfil.
+- **Clasificación e historial:** puntos Elo (empiezan en 1200) y ganadas/tablas/perdidas; en el perfil, un botón abre una tarjeta flotante con el Elo. Durante la partida se ven los roles de cada jugador.
 - **Avisos:** el bot @dbfl escribe cuando es tu turno y no tienes la partida abierta (un aviso por ausencia), y al recibir un reto o revancha.
 
 Una partida sin reloj sin movimientos durante 30 minutos se cierra sin puntos. Tras actualizar, **vuelve a ejecutar `supabase/schema.sql`**. Código: `js/ajedrez.js`, `js/ajedrez-piezas.js`, `css/ajedrez.css`.

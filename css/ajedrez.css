@@ -117,25 +117,33 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 .ajz-c.en-viaje { z-index: 2; }
 .ajz-c.previa { background-image: linear-gradient(rgba(214, 69, 120, .62), rgba(214, 69, 120, .62)); }
 .ajz-jugador .ajz-datos { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; }
-.ajz-datos strong { width: 100%; }
+.ajz-datos strong { max-width: 100%; }
 .ajz-comidas { display: flex; align-items: center; min-height: 22px; flex-wrap: wrap; }
 .ajz-comidas .pz { width: 22px; height: 22px; margin: 0 -4px 0 0; stroke-width: 6; }
 .ajz-comidas b { font-size: 12px; margin-left: 8px; }
 
 /* Buscando rival: tarjeta flotante con el mapa y la lupa */
-.ajz-capa { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(2, 4, 9, .82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: ajz-aparece .25s both; }
+.ajz-capa { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(2, 4, 9, .82); animation: ajz-aparece .25s both; }
 .ajz-capa[hidden] { display: none; }
 .ajz-capa-card { width: min(100%, 520px); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: clamp(16px, 3vw, 32px); text-align: center; border-radius: 22px; background: #0b0f19; color: #d5dbe8; border: 1px solid #222a3b; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); animation: ajz-sube .45s cubic-bezier(.2, 1.3, .4, 1) both; }
 .ajz-mapa { position: relative; }
 .ajz-mapa img { display: block; width: 100%; height: auto; }
 /* la lupa recorre un ocho tumbado (∞) sobre el mapa, sin inclinarse */
-.ajz-lupa { position: absolute; width: 11%; aspect-ratio: 1; left: 44.5%; top: 35%; animation: ajz-infinito 4.5s linear infinite; }
-.ajz-lupa svg { width: 100%; height: 100%; fill: rgba(150, 165, 200, .18); stroke: #8b96ae; stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, .6)); }
-@keyframes ajz-infinito { 0.0% { transform: translate(0%, 0%); } 4.17% { transform: translate(60%, 42%); } 8.33% { transform: translate(115%, 74%); } 12.5% { transform: translate(163%, 85%); } 16.67% { transform: translate(199%, 74%); } 20.83% { transform: translate(222%, 42%); } 25.0% { transform: translate(230%, 0%); } 29.17% { transform: translate(222%, -42%); } 33.33% { transform: translate(199%, -74%); } 37.5% { transform: translate(163%, -85%); } 41.67% { transform: translate(115%, -74%); } 45.83% { transform: translate(60%, -43%); } 50.0% { transform: translate(0%, 0%); } 54.17% { transform: translate(-60%, 42%); } 58.33% { transform: translate(-115%, 74%); } 62.5% { transform: translate(-163%, 85%); } 66.67% { transform: translate(-199%, 74%); } 70.83% { transform: translate(-222%, 42%); } 75.0% { transform: translate(-230%, 0%); } 79.17% { transform: translate(-222%, -42%); } 83.33% { transform: translate(-199%, -74%); } 87.5% { transform: translate(-163%, -85%); } 91.67% { transform: translate(-115%, -74%); } 95.83% { transform: translate(-60%, -43%); } 100.0% { transform: translate(0%, 0%); } }
+.ajz-lupa { position: absolute; width: 11%; aspect-ratio: 1; left: 44.5%; top: 35%; will-change: transform; }
+.ajz-lupa svg { width: 100%; height: 100%; fill: rgba(150, 165, 200, .18); stroke: #8b96ae; stroke-width: 9; stroke-linecap: round; }
 .ajz-capa-card p { margin: 16px 0 14px; font-size: 15px; font-weight: 500; }
 .ajz-capa-card .btn.secondary { color: #d5dbe8; background: #151b2a; border-color: #2c3549; }
 @media (prefers-reduced-motion: reduce) { .ajz-lupa, .ajz-capa, .ajz-capa-card { animation: none; } }
 
+
+/* Roles de los jugadores */
+.ajz-roles { display: inline-flex; gap: 1px; padding: 1px 3px; border: 1px solid var(--ajz-linea); border-radius: 7px; }
+.ajz-datos .ajz-corte { flex-basis: 100%; height: 0; }
+.ajz-rol { position: relative; display: inline-grid; place-items: center; width: 22px; height: 20px; }
+.ajz-rol .rol-ico { margin: 0; }
+.ajz-rol .rol-ico svg { width: 16px; height: 16px; }
+.ajz-rol::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 8px; font-size: 12px; font-weight: 400; white-space: nowrap; border-radius: 6px; background: #151a26; color: #fff; opacity: 0; pointer-events: none; z-index: 20; }
+.ajz-rol:hover::after, .ajz-rol:focus-visible::after { opacity: 1; }
 
 /* Final de partida */
 .ajz-marca { position: absolute; top: 3%; right: 3%; z-index: 2; width: 34%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(11px, 2vmin, 22px); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .45s .35s cubic-bezier(.2, 1.8, .4, 1) both; }

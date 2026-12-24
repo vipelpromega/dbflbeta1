@@ -52,10 +52,24 @@
 
   function modoElegido() { var r = document.querySelector('input[name="ajz-modo"]:checked'); return r ? r.value : "sin"; }
   var lanzando = false, intento = 0;
+  var lupaCuadro = 0;
+  function moverLupa(ver) {
+    cancelAnimationFrame(lupaCuadro);
+    var l = document.querySelector(".ajz-lupa");
+    if (!ver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var ini = null;
+    lupaCuadro = requestAnimationFrame(function paso(ahora) {
+      if (ini === null) ini = ahora;
+      var a = (ahora - ini) / 6000 * 2 * Math.PI, w = l.offsetWidth;
+      // ocho tumbado (∞)
+      l.style.transform = "translate3d(" + (2.3 * w * Math.sin(a)) + "px," + (0.85 * w * Math.sin(2 * a)) + "px,0)";
+      lupaCuadro = requestAnimationFrame(paso);
+    });
+  }
   function pintarCapa() {
     var capa = $("ajz-capa"), ver = !partidaId && (lanzando || estado === "buscando");
     if (capa.hidden !== ver) return;
-    capa.hidden = !ver;
+    capa.hidden = !ver; moverLupa(ver);
     if (ver) $("ajz-capa-cancelar").focus(); else if (!partidaId) btn.focus({ preventScroll: true });
   }
   function pintarBoton() {
@@ -227,7 +241,7 @@
 
   /* ---------- Partida ---------- */
   var tablero = $("ajz-tablero"), corona = $("ajz-corona"), chat = $("ajz-chat"), jerr = $("ajz-jerror");
-  var partidaId = null, P = null, avatares = {}, sel = null, chatUltimo = 0, tJuego = null, tReloj = null, recibido = 0, enviando = false, casillas = [], serie = 0, confirmarAb = null;
+  var partidaId = null, P = null, avatares = {}, roles = {}, sel = null, chatUltimo = 0, tJuego = null, tReloj = null, recibido = 0, enviando = false, casillas = [], serie = 0, confirmarAb = null;
 
   function fenTablero(fen) {
     var b = [];
@@ -513,13 +527,30 @@
       n.classList.toggle("poco", ms < 20000);
     });
   }
+  // Los mismos iconos de rol (y su explicación al pasar el cursor) que en el perfil
+  function insignias(lista) {
+    var rs = lista && A.rolesDe ? A.rolesDe({ roles: lista }) : [];
+    if (!rs.length) return null;
+    var fila = el("span", "ajz-roles"); fila.setAttribute("role", "list"); fila.setAttribute("aria-label", "Roles");
+    rs.forEach(function (r) {
+      var a = el("span", "ajz-rol"); a.tabIndex = 0;
+      var tip = t(r.nombre); if (r.insignia && typeof r.dias === "number") tip += " · " + t("cuenta de") + " " + r.dias + " " + t(r.dias === 1 ? "día" : "días");
+      a.setAttribute("data-tooltip", tip); a.setAttribute("aria-label", tip); a.setAttribute("role", "listitem");
+      var ico = A.iconoDeRol(r); ico.removeAttribute("title"); ico.removeAttribute("role"); ico.removeAttribute("aria-label");
+      a.appendChild(ico); fila.appendChild(a);
+    });
+    return fila;
+  }
   function pintarJugador(caja, color) {
     var u = P[color];
-    var firma = [u.id, u.elo, P.modo].join("|");
+    var firma = [u.id, u.elo, P.modo, (roles[u.id] || []).length].join("|");
     if (caja.dataset.firma !== firma) {
       caja.replaceChildren(); caja.dataset.firma = firma; caja.dataset.color = color;
       var d = el("span", "ajz-datos");
       d.append(el("strong", null, u.nombre), el("span", "ajz-dato", t(color === "blancas" ? "Blancas" : "Negras") + " · Elo " + u.elo), el("span", "ajz-comidas"));
+      var ins = insignias(roles[u.id]);
+      var corte = el("span", "ajz-corte"), nom = d.querySelector("strong");
+      nom.after(corte); if (ins) nom.after(ins);
       caja.append(avatar({ nombre: u.nombre, usuario: u.usuario, avatar: avatares[u.id] }), d);
       if (P.reloj) { var r = el("span", "ajz-reloj"); r.dataset.color = color; caja.appendChild(r); }
     }
@@ -573,7 +604,7 @@
 
   function recibir(p) {
     var antes = P;
-    ["blancas", "negras"].forEach(function (c) { if (p[c].avatar !== undefined) avatares[p[c].id] = p[c].avatar; });
+    ["blancas", "negras"].forEach(function (c) { if (p[c].avatar !== undefined) avatares[p[c].id] = p[c].avatar; if (p[c].roles) roles[p[c].id] = p[c].roles; });
     // una respuesta atrasada no puede deshacer una jugada ya pintada
     if (antes && antes.id === p.id && (p.jugadas.length < antes.jugadas.length || (antes.estado === "terminada" && p.estado === "en_curso"))) return;
     P = p; recibido = performance.now();
