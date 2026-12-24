@@ -90,7 +90,7 @@ body.en-partida .page > header { display: none; }
 .ajz-oferta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 2px solid #4c8dff; border-radius: 10px; }
 .ajz-panel .ajz-acc { margin: 0; }
 .ajz-jugadas { margin: 0; padding: 6px 0 6px 2.6em; max-height: 140px; overflow-y: auto; border-block: 1px solid var(--ajz-linea); font-variant-numeric: tabular-nums; min-height: 34px; }
-.ajz-jugada { width: 6.5em; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 6px; padding: 1px 6px; cursor: pointer; }
+.ajz-jugada { width: 7.4em; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 6px; padding: 1px 6px; cursor: pointer; }
 .ajz-jugada:hover { background: rgba(128, 128, 128, .18); }
 .ajz-jugada.aqui { background: rgba(76, 141, 255, .28); font-weight: 700; }
 .ajz-repaso { display: grid; grid-template-columns: repeat(4, 38px); gap: 4px; }
@@ -144,6 +144,24 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 .ajz-rol .rol-ico svg { width: 16px; height: 16px; }
 .ajz-rol::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 8px; font-size: 12px; font-weight: 400; white-space: nowrap; border-radius: 6px; background: #151a26; color: #fff; opacity: 0; pointer-events: none; z-index: 20; }
 .ajz-rol:hover::after, .ajz-rol:focus-visible::after { opacity: 1; }
+
+/* Calidad de las jugadas (análisis) */
+.ajz-calidad { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 800; letter-spacing: -.5px; }
+.ajz-calidad.q-brillante { background: #12a39a; }
+.ajz-calidad.q-genial { background: #4d7fb8; }
+.ajz-calidad.q-mejor { background: #5a9e3a; }
+.ajz-calidad.q-excelente { background: #7fae4a; }
+.ajz-calidad.q-buena { background: #7f9a78; }
+.ajz-calidad.q-imprecision { background: #c99a18; }
+.ajz-calidad.q-error { background: #dd7a1c; }
+.ajz-calidad.q-grave { background: #c93232; }
+.ajz-c .ajz-calidad { position: absolute; top: 2%; right: 2%; z-index: 2; width: 36%; aspect-ratio: 1; font-size: clamp(10px, 1.9vmin, 20px); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .35s cubic-bezier(.2, 1.8, .4, 1) both; }
+.ajz-c .ajz-marca ~ .ajz-calidad { right: auto; left: 2%; }
+.ajz-jugada .ajz-calidad { width: 17px; height: 17px; font-size: 9px; margin-left: 4px; vertical-align: middle; }
+.ajz-resumen { border-collapse: collapse; font-size: 13px; width: 100%; }
+.ajz-resumen th, .ajz-resumen td { padding: 2px 4px; text-align: center; }
+.ajz-resumen th[scope="row"] { text-align: left; font-weight: 400; white-space: nowrap; }
+.ajz-resumen th .ajz-calidad { width: 18px; height: 18px; font-size: 9px; margin-right: 6px; vertical-align: middle; }
 
 /* Final de partida */
 .ajz-marca { position: absolute; top: 3%; right: 3%; z-index: 2; width: 34%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(11px, 2vmin, 22px); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .45s .35s cubic-bezier(.2, 1.8, .4, 1) both; }

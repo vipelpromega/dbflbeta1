@@ -272,7 +272,7 @@
     if (k === antes) return;
     soltarArrastre(); ocultarFinal(); quitarMarcas(); sel = null; corona.hidden = true;
     repaso = k === n ? null : k;
-    pintarTablero(); pintarCapturas(); pintarRepaso();
+    pintarTablero(); pintarCapturas(); pintarRepaso(); pintarCalidad();
     $("ajz-estado").textContent = textoEstado();
     // un paso adelante o atrás se ve como un deslizamiento
     if (k === antes + 1) { sonar("mover"); deslizarJugada(P.jugadas[k - 1]); }
@@ -290,6 +290,61 @@
       else b.removeAttribute("aria-current");
     });
   }
+  /* ---------- Análisis: solo con la partida terminada, para que no sirva de ayuda mientras se juega ---------- */
+  var analisis = {}, enCurso = null;
+  function clase(id) { return window.AjedrezAnalisis.CLASES.filter(function (c) { return c.id === id; })[0]; }
+  function marcaCalidad(id) {
+    var c = clase(id), m = el("span", "ajz-calidad q-" + id, c.signo);
+    m.title = t(c.nombre); m.setAttribute("aria-hidden", "true");
+    return m;
+  }
+  function calidadEn(k) { var a = P && analisis[P.id]; return a && k > 0 ? a[k - 1] : null; }
+  function pintarCalidad() {
+    casillas.forEach(function (c) { var m = c.querySelector(".ajz-calidad"); if (m) m.remove(); });
+    var k = repaso == null ? P.jugadas.length : repaso, q = calidadEn(k);
+    if (q) casillas[casillaDe(P.jugadas[k - 1].slice(2, 4))].appendChild(marcaCalidad(q));
+  }
+  function pintarAnalisis() {
+    var a = P && analisis[P.id], tabla = $("ajz-resumen");
+    $("ajz-analizar").hidden = !P || P.estado !== "terminada" || P.jugadas.length < 2 || !!a || !!enCurso || !window.AjedrezAnalisis;
+    $("ajz-final-analizar").hidden = !P || P.jugadas.length < 2 || !!a;
+    $("ajz-progreso").hidden = !enCurso && !$("ajz-progreso").dataset.error;
+    tabla.hidden = !a;
+    if (!a) return;
+    $("ajz-jugadas").querySelectorAll("button").forEach(function (b) {
+      if (!b.querySelector(".ajz-calidad")) b.appendChild(marcaCalidad(a[b.dataset.k - 1]));
+      b.title = t(clase(a[b.dataset.k - 1]).nombre);
+    });
+    tabla.replaceChildren();
+    var cab = el("tr"); cab.append(el("th", null, P.blancas.nombre), el("th"), el("th", null, P.negras.nombre)); tabla.appendChild(cab);
+    window.AjedrezAnalisis.CLASES.forEach(function (c) {
+      var n = [0, 0];
+      a.forEach(function (q, i) { if (q === c.id) n[i % 2]++; });
+      var tr = el("tr"), medio = el("th"); medio.scope = "row";
+      medio.append(marcaCalidad(c.id), el("span", null, t(c.nombre)));
+      tr.append(el("td", null, n[0]), medio, el("td", null, n[1])); tabla.appendChild(tr);
+    });
+  }
+  function cancelarAnalisis() {
+    if (enCurso) enCurso.cancelar();
+    enCurso = null; $("ajz-progreso").hidden = true; delete $("ajz-progreso").dataset.error;
+  }
+  function analizarPartida() {
+    if (!P || P.estado !== "terminada" || enCurso || analisis[P.id]) return;
+    var id = P.id, prog = $("ajz-progreso");
+    ocultarFinal(); delete prog.dataset.error; prog.textContent = t("Preparando el análisis…");
+    var tarea = window.AjedrezAnalisis.analizar(P.jugadas.slice(), function (k, n) { prog.textContent = t("Analizando jugada") + " " + k + " / " + n; });
+    enCurso = tarea; pintarAnalisis();
+    tarea.promesa.then(function (res) {
+      if (enCurso !== tarea) return;
+      enCurso = null; analisis[id] = res; pintarAnalisis(); pintarCalidad(); $("ajz-estado").textContent = textoEstado();
+    }, function () {
+      if (enCurso !== tarea) return;
+      enCurso = null; prog.dataset.error = "1"; prog.textContent = t("No se pudo analizar la partida en este navegador."); pintarAnalisis();
+    });
+  }
+  $("ajz-analizar").addEventListener("click", analizarPartida);
+  $("ajz-final-analizar").addEventListener("click", analizarPartida);
   function quitarMarcas() {
     casillas.forEach(function (c) {
       c.classList.remove("cae", "gana", "tab");
@@ -556,7 +611,7 @@
     }
   }
   function textoEstado() {
-    if (repaso != null) return t("Repaso") + ": " + repaso + " / " + P.jugadas.length;
+    if (repaso != null) { var q = calidadEn(repaso); return t("Repaso") + ": " + repaso + " / " + P.jugadas.length + (q ? " · " + t(clase(q).nombre) : ""); }
     if (P.estado === "en_curso") {
       if (!P.color) return t(P.turno === "blancas" ? "Juegan las blancas" : "Juegan las negras") + (P.jaque ? " · " + t("jaque") : "");
       return t(P.turno === P.color ? "Tu turno" : "Turno del rival") + (P.jaque ? " · " + t("jaque") : "") + (previa ? " · " + t("jugada preparada") : "");
@@ -622,7 +677,7 @@
     if (acaba) { sonar("fin"); corona.hidden = true; sel = null; repaso = null; }
     var abajo = girado() ? "negras" : "blancas";
     pintarJugador($("ajz-abajo"), abajo); pintarJugador($("ajz-arriba"), abajo === "blancas" ? "negras" : "blancas");
-    pintarTablero(); pintarRelojes(); pintarCapturas();
+    pintarTablero(); pintarRelojes(); pintarCapturas(); pintarCalidad();
     // la jugada propia ya se animó (o se soltó con la mano): solo se desliza la ajena
     var movio = p.turno === "blancas" ? "negras" : "blancas";
     if (nuevas && repaso == null && movio !== p.color) deslizarJugada(p.jugadas[p.jugadas.length - 1]);
@@ -649,7 +704,7 @@
       }
       if (repaso == null) ol.scrollTop = ol.scrollHeight;
     }
-    pintarRepaso();
+    pintarRepaso(); pintarAnalisis();
   }
   function pintarChat(ms, primera) {
     var abajo = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40, ajeno = false;
@@ -685,7 +740,7 @@
   }
   function abrir(id) {
     if (partidaId === id) return;
-    soltarArrastre(); previa = null; clearTimeout(tPrevia); repaso = null; serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
+    soltarArrastre(); previa = null; clearTimeout(tPrevia); repaso = null; cancelarAnalisis(); $("ajz-resumen").hidden = true; $("ajz-analizar").hidden = true; serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
     clearTimeout(tInicio); clearInterval(tReloj);
     lanzando = false; intento++; ocupado = false; pintarCapa();
     ocultarFinal(); document.body.classList.add("en-partida");
@@ -700,7 +755,7 @@
     cicloJuego();
   }
   function cerrar() {
-    soltarArrastre(); previa = null; clearTimeout(tPrevia); pendiente = null; enviando = false;
+    soltarArrastre(); cancelarAnalisis(); previa = null; clearTimeout(tPrevia); pendiente = null; enviando = false;
     serie++; partidaId = null; P = null;
     clearTimeout(tJuego); clearInterval(tReloj);
     ocultarFinal(); document.body.classList.remove("en-partida");

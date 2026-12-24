@@ -302,6 +302,7 @@ La tarjeta de Aplicaciones abre `ajedrez.html`.
 - **Reglas en el servidor:** enroque, captura al paso, coronación, mate, ahogado, material insuficiente, 50 movimientos y triple repetición. Cada jugada se valida en Supabase.
 - **Durante la partida:** abandonar, ofrecer tablas, revancha, chat (120 caracteres) y reacciones.
 - **Repaso:** botones ⏮ ◀ ▶ ⏭, flechas del teclado o clic en cualquier jugada para recorrer la partida, en curso o terminada; desde **Mi historial**, el botón **Repasar** (las partidas se guardan 90 días).
+- **Análisis:** al terminar, **Analizar partida** marca cada jugada como Brillante, Genial, Mejor, Excelente, Buena, Imprecisión, Error o Error grave, con un resumen por jugador. Lo calcula [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL, `js/vendor/`) en el navegador de quien lo pide; los criterios son propios, así que no coincidirán siempre con chess.com.
 - **Partidas en vivo:** cualquiera puede mirarlas, incluidos invitados (sin ver los @usuario ni escribir).
 - **Clasificación e historial:** puntos Elo (empiezan en 1200) y ganadas/tablas/perdidas; en el perfil, un botón abre una tarjeta flotante con el Elo. Durante la partida se ve el rol de mayor prioridad de cada jugador.
 - **Avisos:** el bot @dbfl escribe cuando es tu turno y no tienes la partida abierta (un aviso por ausencia), y al recibir un reto o revancha.

@@ -147,6 +147,7 @@
                 <p class="ajz-final-elo" id="ajz-final-elo"></p>
                 <div class="ajz-final-acc">
                   <button type="button" class="btn" id="ajz-final-revancha">Revancha</button>
+                  <button type="button" class="btn secondary" id="ajz-final-analizar">Analizar</button>
                   <button type="button" class="btn secondary" id="ajz-final-cerrar">Ver tablero</button>
                 </div>
               </div>
@@ -176,7 +177,10 @@
             <button type="button" class="btn secondary" id="ajz-tablas">Ofrecer tablas</button>
             <button type="button" class="btn secondary" id="ajz-abandonar">Abandonar</button>
             <button type="button" class="btn" id="ajz-revancha" hidden>Revancha</button>
+            <button type="button" class="btn secondary" id="ajz-analizar" hidden>Analizar partida</button>
           </div>
+          <p class="nota" id="ajz-progreso" role="status" hidden></p>
+          <table class="ajz-resumen" id="ajz-resumen" aria-label="Resumen del análisis" hidden></table>
           <ol class="ajz-jugadas" id="ajz-jugadas" aria-label="Jugadas"></ol>
           <ul class="ajz-chat" id="ajz-chat" aria-live="polite" aria-label="Chat de la partida"></ul>
           <div class="ajz-emojis" id="ajz-emojis" aria-label="Reacciones"></div>
@@ -203,6 +207,7 @@
   </div>
 
   <script src="js/ajedrez-piezas.js"></script>
+  <script src="js/ajedrez-analisis.js"></script>
   <script src="js/ajedrez.js"></script>
   <script src="js/preferencias.js"></script>
 </body>

@@ -198,6 +198,7 @@
   Object.assign(EN, {"En cola": "In queue", "en el mismo tipo": "in the same type"});
   Object.assign(EN, {"Repasar la partida": "Review the game", "Ir al inicio": "Go to start", "Jugada anterior": "Previous move", "Jugada siguiente": "Next move", "Ir a la última jugada": "Go to last move", "Repaso": "Review", "Repasar": "Review"});
   Object.assign(EN, {"♞ Elo de ajedrez": "♞ Chess Elo", "Elo de ajedrez": "Chess Elo", "Ganadas": "Won", "Perdidas": "Lost", "Todavía no ha terminado ninguna partida.": "No finished games yet.", "Ir al ajedrez": "Go to chess", "Cerrar": "Close"});
+  Object.assign(EN, {"Analizar partida": "Analyze game", "Analizar": "Analyze", "Resumen del análisis": "Analysis summary", "Preparando el análisis…": "Preparing analysis…", "Analizando jugada": "Analyzing move", "No se pudo analizar la partida en este navegador.": "Couldn't analyze the game in this browser.", "Brillante": "Brilliant", "Genial": "Great", "Mejor": "Best", "Excelente": "Excellent", "Buena": "Good", "Imprecisión": "Inaccuracy", "Error": "Mistake", "Error grave": "Blunder"});
   Object.assign(EN, {"Buscando en todas las partes del mundo...": "Searching all over the world..."});
   Object.assign(EN, {"Piezas capturadas": "Captured pieces", "jugada preparada": "premove set"});
   Object.assign(EN, {"Ver tablero": "View board", "¡Jaque mate!": "Checkmate!", "¡Ganaste!": "You won!"});
