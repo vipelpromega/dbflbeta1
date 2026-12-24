@@ -84,25 +84,7 @@ body.en-partida .page > header { display: none; }
 .ajz-corona { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px; background: rgba(10, 14, 24, .72); border-radius: 8px; }
 .ajz-corona-op { width: 22%; aspect-ratio: 1; border: 0; border-radius: 10px; background: #e6e9f0; cursor: pointer; padding: 4px; }
 .ajz-corona .btn { flex-basis: auto; }
-.ajz-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.ajz-barra { display: flex; justify-content: space-between; gap: 8px; }
-.ajz-estado { font-size: 18px; font-weight: 700; margin: 0; }
 .ajz-oferta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 2px solid #4c8dff; border-radius: 10px; }
-.ajz-panel .ajz-acc { margin: 0; }
-.ajz-jugadas { margin: 0; padding: 6px 0 6px 2.6em; max-height: 140px; overflow-y: auto; border-block: 1px solid var(--ajz-linea); font-variant-numeric: tabular-nums; min-height: 34px; }
-.ajz-jugada { width: 7.4em; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 6px; padding: 1px 6px; cursor: pointer; }
-.ajz-jugada:hover { background: rgba(128, 128, 128, .18); }
-.ajz-jugada.aqui { background: rgba(76, 141, 255, .28); font-weight: 700; }
-.ajz-repaso { display: grid; grid-template-columns: repeat(4, 38px); gap: 4px; }
-.ajz-repaso .btn { display: flex; justify-content: center; padding-inline: 0; }
-.ajz-repaso svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.ajz-repaso .btn:disabled { opacity: .35; }
-.ajz-ver { margin-left: auto; flex: none; }
-.ajz-chat { list-style: none; margin: 0; padding: 0; height: 150px; overflow-y: auto; font-size: 14px; overflow-wrap: anywhere; }
-.ajz-chat li.emoji span { font-size: 20px; }
-.ajz-emojis { display: flex; flex-wrap: wrap; gap: 4px; }
-.ajz-emoji { font-size: 20px; line-height: 1; padding: 6px; border: 1px solid var(--ajz-linea); border-radius: 8px; background: none; cursor: pointer; }
-.ajz-escribir { display: flex; gap: 8px; }
 /* Agarrar piezas */
 .ajz-tablero { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .ajz-tablero.jugable { touch-action: none; }
@@ -145,26 +127,62 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 .ajz-rol::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 8px; font-size: 12px; font-weight: 400; white-space: nowrap; border-radius: 6px; background: #151a26; color: #fff; opacity: 0; pointer-events: none; z-index: 20; }
 .ajz-rol:hover::after, .ajz-rol:focus-visible::after { opacity: 1; }
 
-/* Calidad de las jugadas (análisis) */
-.ajz-calidad { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 800; letter-spacing: -.5px; }
-.ajz-calidad.q-brillante { background: #12a39a; }
-.ajz-calidad.q-genial { background: #4d7fb8; }
-.ajz-calidad.q-mejor { background: #5a9e3a; }
-.ajz-calidad.q-excelente { background: #7fae4a; }
-.ajz-calidad.q-buena { background: #7f9a78; }
-.ajz-calidad.q-imprecision { background: #c99a18; }
-.ajz-calidad.q-error { background: #dd7a1c; }
-.ajz-calidad.q-grave { background: #c93232; }
-.ajz-c .ajz-calidad { position: absolute; top: 2%; right: 2%; z-index: 2; width: 36%; aspect-ratio: 1; font-size: clamp(10px, 1.9vmin, 20px); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .35s cubic-bezier(.2, 1.8, .4, 1) both; }
-.ajz-c .ajz-marca ~ .ajz-calidad { right: auto; left: 2%; }
-.ajz-jugada .ajz-calidad { width: 17px; height: 17px; font-size: 9px; margin-left: 4px; vertical-align: middle; }
-.ajz-resumen { border-collapse: collapse; font-size: 13px; width: 100%; }
-.ajz-resumen th, .ajz-resumen td { padding: 2px 4px; text-align: center; }
-.ajz-resumen th[scope="row"] { text-align: left; font-weight: 400; white-space: nowrap; }
-.ajz-resumen th .ajz-calidad { width: 18px; height: 18px; font-size: 9px; margin-right: 6px; vertical-align: middle; }
+/* Panel de la partida */
+.ajz-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; height: calc(100vh - 48px); min-height: 560px; box-sizing: border-box; border-radius: 18px; }
+.ajz-panel > * { flex: none; margin: 0; }
+.ajz-barra { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ajz-barra .btn { border-radius: 10px; white-space: nowrap; }
+.ajz-repaso { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(128, 128, 128, .12); }
+.ajz-repaso .btn { display: flex; justify-content: center; align-items: center; width: 34px; height: 30px; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; border-radius: 9px; }
+.ajz-repaso .btn:hover:not(:disabled) { background: rgba(128, 128, 128, .2); }
+.ajz-repaso .btn:disabled { opacity: .3; }
+.ajz-repaso svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ajz-cabeza { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.ajz-estado { font-size: 17px; font-weight: 700; margin: 0; }
+.ajz-ultima { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 3px 12px 3px 4px; border-radius: 999px; background: rgba(128, 128, 128, .14); font-size: 13px; font-weight: 600; }
+.ajz-ultima .ajz-calidad { width: 22px; height: 22px; }
+.ajz-panel .f-error:empty { display: none; }
+.ajz-panel .ajz-acc { margin: 0; }
+.ajz-panel .ajz-acc .btn { flex: 1 1 0; justify-content: center; border-radius: 10px; font-size: 14px; white-space: nowrap; padding-inline: 8px; }
+.ajz-resumen { display: flex; flex-direction: column; gap: 6px; }
+.ajz-res-fila { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 12px; background: rgba(128, 128, 128, .09); }
+.ajz-res-nombre { flex: none; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.ajz-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; flex: 1; }
+.ajz-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ajz-chip .ajz-calidad { width: 18px; height: 18px; }
+.ajz-jugadas { margin: 0; padding: 4px 0 4px 2.4em; max-height: 132px; overflow-y: auto; min-height: 34px; font-variant-numeric: tabular-nums; font-size: 14px; }
+.ajz-jugadas li::marker { opacity: .5; font-size: 12px; }
+.ajz-jugada { display: inline-flex; align-items: center; justify-content: space-between; gap: 4px; width: 47%; margin-right: 2%; min-height: 26px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 8px; padding: 2px 8px; cursor: pointer; }
+.ajz-jugada:hover { background: rgba(128, 128, 128, .14); }
+.ajz-jugada.aqui { background: rgba(76, 141, 255, .22); font-weight: 700; }
+.ajz-jugada .ajz-calidad { width: 18px; height: 18px; }
+.ajz-panel .ajz-chat { list-style: none; flex: 1 1 60px; min-height: 60px; margin: 0; padding: 8px 0 0; overflow-y: auto; font-size: 14px; overflow-wrap: anywhere; border-top: 1px solid var(--ajz-linea); }
+.ajz-chat li.emoji span { font-size: 20px; }
+.ajz-emojis { display: flex; justify-content: space-between; }
+.ajz-emoji { font-size: 18px; line-height: 1; padding: 5px; border: 0; border-radius: 10px; background: none; cursor: pointer; transition: transform .12s, background-color .12s; }
+.ajz-emoji:hover { background: rgba(128, 128, 128, .18); transform: scale(1.15); }
+.ajz-escribir { display: flex; gap: 8px; }
+.ajz-panel .ajz-escribir input { border-radius: 999px; padding: 9px 14px; flex-basis: 0; }
+.ajz-escribir .btn { border-radius: 999px; }
+
+/* Calidad de las jugadas: círculo de color con icono */
+.ajz-calidad { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 50%; color: #fff; }
+.ajz-calidad svg { width: 64%; height: 64%; }
+.ajz-calidad .i-relleno { fill: #fff; }
+.ajz-calidad .i-trazo { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ajz-calidad.q-brillante { background: #14b8a6; }
+.ajz-calidad.q-genial { background: #4c8dff; }
+.ajz-calidad.q-mejor { background: #4caf50; }
+.ajz-calidad.q-excelente { background: #84b84c; }
+.ajz-calidad.q-buena { background: #7c9885; }
+.ajz-calidad.q-imprecision { background: #e3ab1c; }
+.ajz-calidad.q-error { background: #ec8122; }
+.ajz-calidad.q-grave { background: #e0403f; }
+.ajz-c .ajz-calidad { position: absolute; top: 3%; right: 3%; z-index: 2; width: 36%; aspect-ratio: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); pointer-events: none; animation: ajz-marca .35s cubic-bezier(.2, 1.8, .4, 1) both; }
+.ajz-c .ajz-marca ~ .ajz-calidad { right: auto; left: 3%; }
 
 /* Final de partida */
-.ajz-marca { position: absolute; top: 3%; right: 3%; z-index: 2; width: 34%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(11px, 2vmin, 22px); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .45s .35s cubic-bezier(.2, 1.8, .4, 1) both; }
+.ajz-marca { position: absolute; top: 3%; right: 3%; z-index: 2; width: 34%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(11px, 2vmin, 22px); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; animation: ajz-marca .45s .35s cubic-bezier(.2, 1.8, .4, 1) both; }
 .ajz-marca.gana { background: #2e9e5b; }
 .ajz-marca.cae { background: #d9363e; }
 .ajz-marca.tab { background: #6b7280; }
@@ -196,3 +214,5 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
   .ajz-pag, .ajz-juego { grid-template-columns: minmax(0, 1fr); }
   .ajz-mesa { --lado: min(100%, 640px); }
 }
+
+@media (max-width: 1000px) { .ajz-panel { height: auto; min-height: 0; } .ajz-panel .ajz-chat { flex: none; height: 140px; } }

@@ -147,7 +147,6 @@
                 <p class="ajz-final-elo" id="ajz-final-elo"></p>
                 <div class="ajz-final-acc">
                   <button type="button" class="btn" id="ajz-final-revancha">Revancha</button>
-                  <button type="button" class="btn secondary" id="ajz-final-analizar">Analizar</button>
                   <button type="button" class="btn secondary" id="ajz-final-cerrar">Ver tablero</button>
                 </div>
               </div>
@@ -166,7 +165,10 @@
             <button type="button" class="btn secondary" id="ajz-fin" aria-label="Ir a la última jugada"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l9 7-9 7z"/></svg></button>
           </div>
           </div>
-          <p class="ajz-estado" id="ajz-estado" role="status"></p>
+          <div class="ajz-cabeza">
+            <p class="ajz-estado" id="ajz-estado" role="status"></p>
+            <p class="ajz-ultima" id="ajz-ultima" role="status" hidden></p>
+          </div>
           <p class="f-error" id="ajz-jerror" role="alert"></p>
           <div class="ajz-oferta" id="ajz-oferta" hidden>
             <span>Tu rival ofrece tablas.</span>
@@ -177,10 +179,9 @@
             <button type="button" class="btn secondary" id="ajz-tablas">Ofrecer tablas</button>
             <button type="button" class="btn secondary" id="ajz-abandonar">Abandonar</button>
             <button type="button" class="btn" id="ajz-revancha" hidden>Revancha</button>
-            <button type="button" class="btn secondary" id="ajz-analizar" hidden>Analizar partida</button>
           </div>
           <p class="nota" id="ajz-progreso" role="status" hidden></p>
-          <table class="ajz-resumen" id="ajz-resumen" aria-label="Resumen del análisis" hidden></table>
+          <div class="ajz-resumen" id="ajz-resumen" aria-label="Resumen del análisis" hidden></div>
           <ol class="ajz-jugadas" id="ajz-jugadas" aria-label="Jugadas"></ol>
           <ul class="ajz-chat" id="ajz-chat" aria-live="polite" aria-label="Chat de la partida"></ul>
           <div class="ajz-emojis" id="ajz-emojis" aria-label="Reacciones"></div>

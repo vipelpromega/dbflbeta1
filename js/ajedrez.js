@@ -290,61 +290,66 @@
       else b.removeAttribute("aria-current");
     });
   }
-  /* ---------- Análisis: solo con la partida terminada, para que no sirva de ayuda mientras se juega ---------- */
-  var analisis = {}, enCurso = null;
+  /* ---------- Calidad de cada jugada, en directo y en el repaso ---------- */
+  var analisis = {}, motor = null, motorDe = null, sinMotor = false, avance = 0;
   function clase(id) { return window.AjedrezAnalisis.CLASES.filter(function (c) { return c.id === id; })[0]; }
   function marcaCalidad(id) {
-    var c = clase(id), m = el("span", "ajz-calidad q-" + id, c.signo);
-    m.title = t(c.nombre); m.setAttribute("aria-hidden", "true");
+    var m = el("span", "ajz-calidad q-" + id);
+    m.title = t(clase(id).nombre); m.appendChild(window.AjedrezAnalisis.icono(id));
     return m;
   }
   function calidadEn(k) { var a = P && analisis[P.id]; return a && k > 0 ? a[k - 1] : null; }
+  function seguirAnalisis() {
+    if (!window.AjedrezAnalisis || !P || sinMotor) return;
+    if (motorDe !== P.id) {
+      cancelarAnalisis(); motorDe = P.id;
+      var id = P.id;
+      motor = window.AjedrezAnalisis.seguir(function (res) {
+        if (!P || P.id !== id || (analisis[id] && res.length < analisis[id].length)) return;
+        analisis[id] = res; pintarCalidad(); pintarAnalisis();
+      }, function () { sinMotor = true; pintarAnalisis(); });
+    }
+    motor.actualizar(P.jugadas);
+  }
   function pintarCalidad() {
     casillas.forEach(function (c) { var m = c.querySelector(".ajz-calidad"); if (m) m.remove(); });
-    var k = repaso == null ? P.jugadas.length : repaso, q = calidadEn(k);
-    if (q) casillas[casillaDe(P.jugadas[k - 1].slice(2, 4))].appendChild(marcaCalidad(q));
+    var k = repaso == null ? P.jugadas.length : repaso, q = calidadEn(k), rotulo = $("ajz-ultima");
+    rotulo.hidden = !q;
+    if (!q) return;
+    casillas[casillaDe(P.jugadas[k - 1].slice(2, 4))].appendChild(marcaCalidad(q));
+    if (rotulo.dataset.q !== q + k) {
+      rotulo.dataset.q = q + k; rotulo.className = "ajz-ultima q-" + q;
+      rotulo.replaceChildren(marcaCalidad(q), el("span", null, t(clase(q).nombre)));
+    }
   }
   function pintarAnalisis() {
-    var a = P && analisis[P.id], tabla = $("ajz-resumen");
-    $("ajz-analizar").hidden = !P || P.estado !== "terminada" || P.jugadas.length < 2 || !!a || !!enCurso || !window.AjedrezAnalisis;
-    $("ajz-final-analizar").hidden = !P || P.jugadas.length < 2 || !!a;
-    $("ajz-progreso").hidden = !enCurso && !$("ajz-progreso").dataset.error;
-    tabla.hidden = !a;
-    if (!a) return;
+    var a = (P && analisis[P.id]) || [], caja = $("ajz-resumen"), prog = $("ajz-progreso"), faltan = P ? P.jugadas.length - a.length : 0;
+    // el aviso solo sale al ponerse al día con una partida ya avanzada
+    prog.hidden = !(sinMotor || faltan > 2);
+    if (!prog.hidden) prog.textContent = sinMotor ? t("No se pudo analizar la partida en este navegador.") : t("Analizando jugada") + " " + a.length + " / " + P.jugadas.length;
     $("ajz-jugadas").querySelectorAll("button").forEach(function (b) {
-      if (!b.querySelector(".ajz-calidad")) b.appendChild(marcaCalidad(a[b.dataset.k - 1]));
-      b.title = t(clase(a[b.dataset.k - 1]).nombre);
+      var q = a[b.dataset.k - 1], m = b.querySelector(".ajz-calidad");
+      if (m && !m.classList.contains("q-" + q)) { m.remove(); m = null; }
+      if (q && !m) b.appendChild(marcaCalidad(q));
     });
-    tabla.replaceChildren();
-    var cab = el("tr"); cab.append(el("th", null, P.blancas.nombre), el("th"), el("th", null, P.negras.nombre)); tabla.appendChild(cab);
-    window.AjedrezAnalisis.CLASES.forEach(function (c) {
-      var n = [0, 0];
-      a.forEach(function (q, i) { if (q === c.id) n[i % 2]++; });
-      var tr = el("tr"), medio = el("th"); medio.scope = "row";
-      medio.append(marcaCalidad(c.id), el("span", null, t(c.nombre)));
-      tr.append(el("td", null, n[0]), medio, el("td", null, n[1])); tabla.appendChild(tr);
+    caja.hidden = !a.length;
+    if (!a.length) return;
+    caja.replaceChildren();
+    ["blancas", "negras"].forEach(function (color, lado) {
+      var fila = el("div", "ajz-res-fila"), chips = el("span", "ajz-chips");
+      window.AjedrezAnalisis.CLASES.forEach(function (c) {
+        var n = a.filter(function (q, i) { return i % 2 === lado && q === c.id; }).length;
+        if (!n) return;
+        var chip = el("span", "ajz-chip"); chip.title = t(c.nombre); chip.setAttribute("aria-label", n + " " + t(c.nombre));
+        chip.append(marcaCalidad(c.id), el("span", null, n)); chips.appendChild(chip);
+      });
+      fila.append(el("span", "ajz-res-nombre", P[color].nombre), chips); caja.appendChild(fila);
     });
   }
   function cancelarAnalisis() {
-    if (enCurso) enCurso.cancelar();
-    enCurso = null; $("ajz-progreso").hidden = true; delete $("ajz-progreso").dataset.error;
+    if (motor) motor.cancelar();
+    motor = null; motorDe = null; $("ajz-progreso").hidden = true; $("ajz-resumen").hidden = true; $("ajz-ultima").hidden = true; delete $("ajz-ultima").dataset.q;
   }
-  function analizarPartida() {
-    if (!P || P.estado !== "terminada" || enCurso || analisis[P.id]) return;
-    var id = P.id, prog = $("ajz-progreso");
-    ocultarFinal(); delete prog.dataset.error; prog.textContent = t("Preparando el análisis…");
-    var tarea = window.AjedrezAnalisis.analizar(P.jugadas.slice(), function (k, n) { prog.textContent = t("Analizando jugada") + " " + k + " / " + n; });
-    enCurso = tarea; pintarAnalisis();
-    tarea.promesa.then(function (res) {
-      if (enCurso !== tarea) return;
-      enCurso = null; analisis[id] = res; pintarAnalisis(); pintarCalidad(); $("ajz-estado").textContent = textoEstado();
-    }, function () {
-      if (enCurso !== tarea) return;
-      enCurso = null; prog.dataset.error = "1"; prog.textContent = t("No se pudo analizar la partida en este navegador."); pintarAnalisis();
-    });
-  }
-  $("ajz-analizar").addEventListener("click", analizarPartida);
-  $("ajz-final-analizar").addEventListener("click", analizarPartida);
   function quitarMarcas() {
     casillas.forEach(function (c) {
       c.classList.remove("cae", "gana", "tab");
@@ -611,7 +616,7 @@
     }
   }
   function textoEstado() {
-    if (repaso != null) { var q = calidadEn(repaso); return t("Repaso") + ": " + repaso + " / " + P.jugadas.length + (q ? " · " + t(clase(q).nombre) : ""); }
+    if (repaso != null) return t("Repaso") + ": " + repaso + " / " + P.jugadas.length;
     if (P.estado === "en_curso") {
       if (!P.color) return t(P.turno === "blancas" ? "Juegan las blancas" : "Juegan las negras") + (P.jaque ? " · " + t("jaque") : "");
       return t(P.turno === P.color ? "Tu turno" : "Turno del rival") + (P.jaque ? " · " + t("jaque") : "") + (previa ? " · " + t("jugada preparada") : "");
@@ -704,7 +709,7 @@
       }
       if (repaso == null) ol.scrollTop = ol.scrollHeight;
     }
-    pintarRepaso(); pintarAnalisis();
+    pintarRepaso(); seguirAnalisis(); pintarAnalisis();
   }
   function pintarChat(ms, primera) {
     var abajo = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40, ajeno = false;
@@ -740,7 +745,7 @@
   }
   function abrir(id) {
     if (partidaId === id) return;
-    soltarArrastre(); previa = null; clearTimeout(tPrevia); repaso = null; cancelarAnalisis(); $("ajz-resumen").hidden = true; $("ajz-analizar").hidden = true; serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
+    soltarArrastre(); previa = null; clearTimeout(tPrevia); repaso = null; cancelarAnalisis(); serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
     clearTimeout(tInicio); clearInterval(tReloj);
     lanzando = false; intento++; ocupado = false; pintarCapa();
     ocultarFinal(); document.body.classList.add("en-partida");

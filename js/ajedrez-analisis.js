@@ -1,17 +1,35 @@
-// Análisis de partidas terminadas: Stockfish (GPL, en js/vendor) evalúa cada posición en este navegador
+// Análisis de las jugadas: Stockfish (GPL, en js/vendor) evalúa cada posición en este navegador
 // y cada jugada se clasifica según cuánto cambian las posibilidades de ganar de quien la hizo.
 (function () {
   "use strict";
   var CLASES = [
-    { id: "brillante", nombre: "Brillante", signo: "!!" },
-    { id: "genial", nombre: "Genial", signo: "!" },
-    { id: "mejor", nombre: "Mejor", signo: "★" },
-    { id: "excelente", nombre: "Excelente", signo: "✓✓" },
-    { id: "buena", nombre: "Buena", signo: "✓" },
-    { id: "imprecision", nombre: "Imprecisión", signo: "?!" },
-    { id: "error", nombre: "Error", signo: "?" },
-    { id: "grave", nombre: "Error grave", signo: "??" }
+    { id: "brillante", nombre: "Brillante" },
+    { id: "genial", nombre: "Genial" },
+    { id: "mejor", nombre: "Mejor" },
+    { id: "excelente", nombre: "Excelente" },
+    { id: "buena", nombre: "Buena" },
+    { id: "imprecision", nombre: "Imprecisión" },
+    { id: "error", nombre: "Error" },
+    { id: "grave", nombre: "Error grave" }
   ];
+  // Iconos propios (viewBox 24). «t» = trazo; «r» = relleno
+  var ICONOS = {
+    brillante: { r: "M7 4h10l4 5-9 11L3 9z" },
+    genial: { r: "M13.500 2 5 13.500h5.500L9.500 22 19 9.500h-5.800z" },
+    mejor: { r: "M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z" },
+    excelente: { r: "M3 10h4v10H3zM9 20V10l4-7c1.700 0 2.600 1.300 2.200 3L14.500 9H19c1.400 0 2.300 1.200 2 2.500l-1.600 6.700c-.300 1.100-1.200 1.800-2.300 1.800z" },
+    buena: { t: "M5 12.500l4.500 4.500L19 7.500" },
+    imprecision: { t: "M4 14c2.500-5 5.500-5 8-2s5.500 3 8-2" },
+    error: { t: "M7 7l10 10M17 7L7 17" },
+    grave: { t: "M12 4.500L21 19.500H3zM12 10v4M12 17v.100" }
+  };
+  function icono(id) {
+    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path"), d = ICONOS[id];
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+    path.setAttribute("d", d.r || d.t); path.setAttribute("class", d.r ? "i-relleno" : "i-trazo");
+    svg.appendChild(path);
+    return svg;
+  }
   var VALOR = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
   function inicial() { return ("rnbqkbnrpppppppp" + "................................" + "PPPPPPPPRNBQKBNR").split(""); }
@@ -82,39 +100,43 @@
     });
   }
 
-  // Devuelve { promesa, cancelar }. progreso(hechas, total)
-  function analizar(jugadas, progreso) {
-    var motor = null, cancelado = false;
-    var promesa = new Promise(function (ok, mal) {
-      try { motor = new Worker("js/vendor/stockfish.js"); } catch (e) { return mal(e); }
-      var evals = [], lineas = [], i = 0;
-      function pedir() {
-        lineas = [];
-        motor.postMessage("position startpos" + (i ? " moves " + jugadas.slice(0, i).join(" ") : ""));
-        motor.postMessage("go depth 16 movetime 600");
+  // Sigue una partida (en curso o terminada): cada vez que hay jugadas nuevas evalúa solo lo que falta.
+  // alAvanzar(clases, total) recibe las jugadas ya clasificadas. Devuelve { actualizar, cancelar }.
+  function seguir(alAvanzar, alFallar) {
+    var motor = null, listo = false, ocupado = false, roto = false, jugadas = [], evals = [], lineas = [], i = 0;
+    function fallar() { roto = true; if (motor) motor.terminate(); if (alFallar) alFallar(); }
+    function pedir() {
+      if (!listo || ocupado || roto || i > jugadas.length || !jugadas.length) return;
+      ocupado = true; lineas = [];
+      motor.postMessage("position startpos" + (i ? " moves " + jugadas.slice(0, i).join(" ") : ""));
+      motor.postMessage("go nodes 500000");
+    }
+    function alMensaje(ev) {
+      var s = String(ev.data);
+      if (s === "uciok") { listo = true; motor.postMessage("setoption name MultiPV value 2"); return pedir(); }
+      var m = s.match(/^info .*?score (cp|mate) (-?\d+)/);
+      if (m && !/ (lower|upper)bound/.test(s)) {
+        var k = (s.match(/ multipv (\d+)/) || [0, 1])[1] - 1, pv = s.split(" pv ")[1];
+        lineas[k] = { cp: m[1] === "cp" ? +m[2] : null, mate: m[1] === "mate" ? +m[2] : null, pv: pv ? pv.trim().split(" ") : [] };
+        return;
       }
-      motor.onerror = function (e) { motor.terminate(); mal(e); };
-      motor.onmessage = function (ev) {
-        if (cancelado) return;
-        var s = String(ev.data);
-        if (s === "uciok") { motor.postMessage("setoption name MultiPV value 2"); pedir(); return; }
-        var m = s.match(/^info .*?score (cp|mate) (-?\d+)/);
-        if (m && !/ (lower|upper)bound/.test(s)) {
-          var k = (s.match(/ multipv (\d+)/) || [0, 1])[1] - 1, pv = s.split(" pv ")[1];
-          lineas[k] = { cp: m[1] === "cp" ? +m[2] : null, mate: m[1] === "mate" ? +m[2] : null, pv: pv ? pv.trim().split(" ") : [] };
-          return;
+      if (s.indexOf("bestmove") !== 0) return;
+      ocupado = false; evals[i] = lineas.slice(); i++;
+      if (i > 1) alAvanzar(clasificar(jugadas.slice(0, i - 1), evals), jugadas.length);
+      pedir();
+    }
+    return {
+      actualizar: function (nuevas) {
+        jugadas = nuevas.slice();
+        if (!motor && !roto && jugadas.length) {
+          try { motor = new Worker("js/vendor/stockfish.js"); } catch (e) { return fallar(); }
+          motor.onerror = fallar; motor.onmessage = alMensaje; motor.postMessage("uci");
         }
-        if (s.indexOf("bestmove") !== 0) return;
-        evals[i] = lineas.slice();
-        if (progreso) progreso(i, jugadas.length);
-        if (i++ < jugadas.length) return pedir();
-        motor.terminate();
-        ok(clasificar(jugadas, evals));
-      };
-      motor.postMessage("uci");
-    });
-    return { promesa: promesa, cancelar: function () { cancelado = true; if (motor) motor.terminate(); } };
+        pedir();
+      },
+      cancelar: function () { roto = true; if (motor) motor.terminate(); }
+    };
   }
 
-  window.AjedrezAnalisis = { CLASES: CLASES, analizar: analizar, clasificar: clasificar };
+  window.AjedrezAnalisis = { CLASES: CLASES, icono: icono, seguir: seguir, clasificar: clasificar };
 })();
