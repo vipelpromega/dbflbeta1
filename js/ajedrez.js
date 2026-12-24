@@ -527,9 +527,9 @@
       n.classList.toggle("poco", ms < 20000);
     });
   }
-  // Los mismos iconos de rol (y su explicación al pasar el cursor) que en el perfil
+  // Solo el rol de mayor prioridad (como junto al nombre en el resto de la página), con su explicación al pasar el cursor
   function insignias(lista) {
-    var rs = lista && A.rolesDe ? A.rolesDe({ roles: lista }) : [];
+    var rs = lista && A.rolesDe ? A.rolesDe({ roles: lista }).filter(function (r) { return !r.insignia; }).slice(0, 1) : [];
     if (!rs.length) return null;
     var fila = el("span", "ajz-roles"); fila.setAttribute("role", "list"); fila.setAttribute("aria-label", "Roles");
     rs.forEach(function (r) {
