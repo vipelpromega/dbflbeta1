@@ -311,14 +311,18 @@
     }
     motor.actualizar(P.jugadas);
   }
+  // solo toca lo que cambió: redibujar en cada actualización hacía parpadear las marcas
   function pintarCalidad() {
-    casillas.forEach(function (c) { var m = c.querySelector(".ajz-calidad"); if (m) m.remove(); });
-    var k = repaso == null ? P.jugadas.length : repaso, q = calidadEn(k), rotulo = $("ajz-ultima");
+    var k = repaso == null ? P.jugadas.length : repaso, hechas = (analisis[P.id] || []).length;
+    // mientras se analiza la última jugada sigue a la vista la marca anterior (si nadie tocó esa casilla)
+    if (repaso == null && hechas && k === hechas + 1 && P.jugadas[k - 1].slice(2, 4) !== P.jugadas[hechas - 1].slice(2, 4)) k = hechas;
+    var q = calidadEn(k), rotulo = $("ajz-ultima"), destino = q ? casillas[casillaDe(P.jugadas[k - 1].slice(2, 4))] : null, firma = q + k;
+    casillas.forEach(function (c) { var m = c.querySelector(".ajz-calidad"); if (m && (c !== destino || m.dataset.firma !== firma)) m.remove(); });
     rotulo.hidden = !q;
     if (!q) return;
-    casillas[casillaDe(P.jugadas[k - 1].slice(2, 4))].appendChild(marcaCalidad(q));
-    if (rotulo.dataset.q !== q + k) {
-      rotulo.dataset.q = q + k; rotulo.className = "ajz-ultima q-" + q;
+    if (!destino.querySelector(".ajz-calidad")) { var marca = marcaCalidad(q); marca.dataset.firma = firma; destino.appendChild(marca); }
+    if (rotulo.dataset.q !== firma) {
+      rotulo.dataset.q = firma; rotulo.className = "ajz-ultima q-" + q;
       rotulo.replaceChildren(marcaCalidad(q), el("span", null, t(clase(q).nombre)));
     }
   }
@@ -334,7 +338,9 @@
     });
     caja.hidden = !a.length;
     if (!a.length) return;
-    caja.replaceChildren();
+    var firmaRes = P.id + a.join() + P.blancas.nombre + P.negras.nombre;
+    if (caja.dataset.firma === firmaRes) return;
+    caja.dataset.firma = firmaRes; caja.replaceChildren();
     ["blancas", "negras"].forEach(function (color, lado) {
       var fila = el("div", "ajz-res-fila"), chips = el("span", "ajz-chips");
       window.AjedrezAnalisis.CLASES.forEach(function (c) {
