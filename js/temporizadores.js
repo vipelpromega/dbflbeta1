@@ -156,7 +156,7 @@
       cargando = false;
       if (!r || !r.ok) { if (forzar) A.toast({ icono: A.iconos.reloj, tipo: "aviso", ms: 4000, texto: A.textoError(r && r.error) }); return; }
       if (r.ahora) { var s = new Date(r.ahora).getTime(); if (!isNaN(s)) desfase = s - Date.now(); }
-      puedeCrear = !!r.puede_crear; $("tz-nuevo").hidden = !puedeCrear; $("tz-musica").hidden = !puedeCrear; $("tz-cola").hidden = false;
+      puedeCrear = !!r.puede_crear; $("tz-nuevo").hidden = !puedeCrear; $("tz-musica").hidden = !puedeCrear; $("tz-cola").hidden = A.estado() !== "usuario";
       var items = (r.items || []).filter(function (x) { return x && RE_ID.test(x.id); });
       var h = JSON.stringify(items.map(function (x) { return [x.id, x.nombre, x.fin, !!x.importante, x.portada ? x.portada.d.length : 0]; }));
       if (h !== huella) { huella = h; pintarLista(items); if (window.Latidos) window.Latidos.recargar(); }

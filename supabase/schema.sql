@@ -3346,7 +3346,8 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
 begin
   v := privado.usuario_de_token(p_token);
-  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  -- los invitados (sin token) pueden mirar; un token caducado sigue dando error de sesión
+  if v.id is null and coalesce(p_token, '') <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   return jsonb_build_object('ok', true, 'ahora', now(), 'puede_crear', privado.puede_eventos(v.id),
     'items', coalesce((
       select jsonb_agg(x order by o1, o2) from (
@@ -3362,13 +3363,14 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; t public.temporizadores; u public.usuarios;
 begin
   v := privado.usuario_de_token(p_token);
-  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  -- los invitados (sin token) pueden mirar; un token caducado sigue dando error de sesión
+  if v.id is null and coalesce(p_token, '') <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   select * into t from public.temporizadores where id = p_id;
   if t.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   select * into u from public.usuarios where id = t.de;
   return jsonb_build_object('ok', true, 'ahora', now(), 'puede_borrar', privado.puede_eventos(v.id),
     'item', jsonb_build_object('id', t.id, 'nombre', t.nombre, 'descripcion', t.descripcion, 'fin', t.fin, 'creado', t.creado, 'importante', t.importante,
-              'imagenes', t.imagenes, 'de', jsonb_build_object('nombre', u.nombre, 'usuario', u.usuario)));
+              'imagenes', t.imagenes, 'de', jsonb_build_object('nombre', u.nombre, 'usuario', case when v.id is not null then u.usuario end)));
 end $$;
 
 create or replace function public.borrar_temporizador(p_token text, p_id uuid)
@@ -4049,7 +4051,8 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
 begin
   v := privado.usuario_de_token(p_token);
-  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  -- los invitados (sin token) pueden mirar; un token caducado sigue dando error de sesión
+  if v.id is null and coalesce(p_token, '') <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   return jsonb_build_object('ok', true, 'puede_crear', privado.puede_eventos(v.id), 'items', coalesce((
     select jsonb_agg(jsonb_build_object('id', p.id, 'titulo', p.titulo, 'descripcion', p.descripcion, 'categoria', p.categoria, 'etapas', p.etapas, 'imagen', p.imagen, 'ajuste', p.imagen_ajuste, 'fecha_fin', p.fecha_fin, 'tipos', p.tipos, 'actualizado', p.actualizado)
                      order by p.creado desc) from public.proyectos p), '[]'::jsonb));
@@ -4181,7 +4184,8 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
 begin
   v := privado.usuario_de_token(p_token);
-  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  -- los invitados (sin token) pueden mirar; un token caducado sigue dando error de sesión
+  if v.id is null and coalesce(p_token, '') <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   return jsonb_build_object('ok', true, 'puede_crear', privado.puede_eventos(v.id), 'items', coalesce((
     select jsonb_agg(jsonb_build_object('id', e.id, 'titulo', e.titulo, 'descripcion', e.descripcion, 'categoria', e.categoria,
                                         'inicio', e.inicio, 'fin', e.fin, 'imagen', e.imagen, 'ajuste', e.imagen_ajuste, 'icono', e.icono, 'actualizado', e.actualizado)

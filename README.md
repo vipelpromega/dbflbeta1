@@ -7,7 +7,7 @@ cualquier dispositivo.
 ## Páginas
 
 - **Casa** (`index.html`): página principal.
-- **Eventos** (`eventos.html`, antes «Temporizador»): las subcategorías **Temporizadores** (`#temporizadores`) y **Eventos** (`#eventos`, por ahora vacía) están como pestañas con icono en la página y como lista desplegable en la barra (flecha solo visible con la barra extendida; la lista se cierra al contraer la barra). Solo para usuarios registrados. `temporizador.html` redirige a la nueva página.
+- **Eventos** (`eventos.html`, antes «Temporizador»): las subcategorías **Temporizadores** (`#temporizadores`) y **Eventos** (`#eventos`, por ahora vacía) están como pestañas con icono en la página y como lista desplegable en la barra (flecha solo visible con la barra extendida; la lista se cierra al contraer la barra). También la ven los invitados, solo para mirar. `temporizador.html` redirige a la nueva página.
   - **Temporizadores**: lista en cuadrícula (por defecto) o vertical (se recuerda). Cada tarjeta muestra `meses:días:horas:minutos:segundos`, el nombre, una barra con el tiempo restante (color de acento de quien mira) y, en la vista vertical, «Finaliza en: 5m 0d → 23h 0m → 59m 0s». Un clic abre `eventos.html#temporizadores#<id>`: pantalla completa con dígitos que ruedan, esferas con desenfoque (55 s / 65 s) y un icono de información (ⓘ) con fecha, estado, descripción e imagen. Al cambiar de vista las tarjetas se animan con escala.
   - **Evento importante** (clic derecho → «Evento importante», solo fundadores y @yauyo): cuando faltan menos de 2 días, todas las páginas (y el temporizador a pantalla completa) muestran partículas y estrellas que suben por el fondo; cada 0,7 s hay un «latido» (la velocidad se dispara y vuelve a bajar) con un pequeño destello, más fuerte cuanto más cerca del final. Se desactiva con «reducir movimiento».
   - **Crear / editar / borrar** (botón «+», papelera y clic derecho sobre un temporizador → Editar / Eliminar): solo fundadores y @yauyo (lo comprueba el servidor: `crear_temporizador`, `borrar_temporizador`). Nombre, fecha, hora, descripción (máx. 500) y **una** imagen opcional, con vista previa en cuadrícula y en lista vertical (se encuadra arrastrando cualquiera de las dos). Tabla `temporizadores` (ejecuta `supabase/schema.sql`).
@@ -21,7 +21,7 @@ Al entrar aparece una pantalla que pide un **código de administrador**:
 1. Con un código válido → registro (nombre de visualización, nombre de usuario y contraseña).
    Cada código **se puede usar una sola vez**.
 2. "Ya tengo cuenta" → inicio de sesión (funciona desde cualquier dispositivo).
-3. "Entrar como invitado" → acceso limitado (por ahora Eventos está bloqueado).
+3. "Entrar como invitado" → acceso limitado (puede mirar Eventos, sin crear ni editar nada).
 
 Los códigos **no se generan en esta web**, sino en el **panel de administración** (página aparte y
 privada, repositorio `adminwebpagetest1`). Allí un administrador autorizado (inicio de sesión con

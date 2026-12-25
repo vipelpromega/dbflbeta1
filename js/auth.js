@@ -652,16 +652,21 @@
   function encuestaSinVotar() { return conSesion("encuesta_sin_votar", {}); }
   function ultimoAnuncio() { return rpc("ultimo_anuncio", {}).then(function (r) { return r && r.ok ? r : { ok: false }; }, function () { return { ok: false }; }); }
   // Eventos → Temporizadores (los crean fundadores y @yauyo; los ven todas las cuentas)
-  function listarProyectos() { return conSesion("listar_proyectos", {}); }
+  // Eventos: también lo miran los invitados (sin token)
+  function lectura(nombre, args) {
+    var s = leerSesion(); args = args || {}; args.p_token = s ? s.token : null;
+    return rpc(nombre, args).then(function (r) { if (r.ok) return r; r.error = r.error || "error"; return r; });
+  }
+  function listarProyectos() { return lectura("listar_proyectos"); }
   function crearProyecto(titulo, descripcion, categoria, etapas, imagen, ajuste, fechaFin, tipos) { return conSesion("crear_proyecto", { p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [], p_imagen: imagen || "", p_ajuste: ajuste || null, p_fecha_fin: fechaFin || "", p_tipos: tipos || [] }); }
   function editarProyecto(id, titulo, descripcion, categoria, etapas, imagen, ajuste, fechaFin, tipos) { return conSesion("editar_proyecto", { p_id: id, p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [], p_imagen: imagen == null ? "" : imagen, p_ajuste: ajuste || null, p_fecha_fin: fechaFin || "", p_tipos: tipos || [] }); }
-  function listarEventos() { return conSesion("listar_eventos", {}); }
+  function listarEventos() { return lectura("listar_eventos"); }
   function crearEvento(d) { return conSesion("crear_evento", { p_titulo: d.titulo, p_descripcion: d.descripcion || "", p_categoria: d.categoria, p_inicio: d.inicio, p_fin: d.fin, p_imagen: d.imagen || "", p_ajuste: d.ajuste || null, p_icono: d.icono || "" }); }
   function editarEvento(id, d) { return conSesion("editar_evento", { p_id: id, p_titulo: d.titulo, p_descripcion: d.descripcion || "", p_categoria: d.categoria, p_inicio: d.inicio, p_fin: d.fin, p_imagen: d.imagen == null ? "" : d.imagen, p_ajuste: d.ajuste || null, p_icono: d.icono || "" }); }
   function borrarEvento(id) { return conSesion("borrar_evento", { p_id: id }); }
   function borrarProyecto(id) { return conSesion("borrar_proyecto", { p_id: id }); }
-  function listarTemporizadores() { return conSesion("listar_temporizadores", {}); }
-  function obtenerTemporizador(id) { return conSesion("obtener_temporizador", { p_id: id }); }
+  function listarTemporizadores() { return lectura("listar_temporizadores"); }
+  function obtenerTemporizador(id) { return lectura("obtener_temporizador", { p_id: id }); }
   function crearTemporizador(nombre, fin, descripcion, imagenes) { return conSesion("crear_temporizador", { p_nombre: nombre, p_fin: fin, p_descripcion: descripcion || "", p_imagenes: imagenes || [] }); }
   function editarTemporizador(id, nombre, fin, descripcion, imagenes) { return conSesion("editar_temporizador", { p_id: id, p_nombre: nombre, p_fin: fin, p_descripcion: descripcion || "", p_imagenes: imagenes || [] }); }
   function marcarTemporizadorImportante(id, valor) { return conSesion("marcar_temporizador_importante", { p_id: id, p_valor: !!valor }); }
@@ -1356,7 +1361,7 @@
     });
 
     // Sin cuenta tampoco hay subcategorías desplegables
-    document.querySelectorAll(".side-flecha, .side-sub").forEach(function (n) { n.remove(); });
+    document.querySelectorAll(".side-flecha, .side-sub").forEach(function (n) { if (!n.closest("#grupo-eventos")) n.remove(); });
 
     // Aviso en lugar del contenido de las páginas restringidas
     if (document.body.getAttribute("data-acceso") === "miembro") {
