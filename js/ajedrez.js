@@ -588,6 +588,8 @@
     var pasado = P.estado === "en_curso" ? performance.now() - recibido : 0;
     document.querySelectorAll(".ajz-reloj").forEach(function (n) {
       var color = n.dataset.color, ms = P.reloj[color] - (P.turno === color ? pasado : 0);
+      // partidas perdidas por tiempo que se guardaron sin poner el reloj en cero
+      if (P.motivo === "tiempo" && color === (P.resultado === "1-0" ? "negras" : "blancas")) ms = 0;
       n.textContent = reloj(ms);
       n.classList.toggle("activo", P.estado === "en_curso" && P.turno === color);
       n.classList.toggle("poco", ms < 20000);

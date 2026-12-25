@@ -5711,8 +5711,11 @@ create or replace function privado.ajedrez_fin(p_id uuid, p_res text, p_motivo t
 returns void language plpgsql security definer set search_path = '' as $$
 declare par public.ajedrez_partidas; eb int; en int; s numeric; ex numeric; d int;
 begin
-  update public.ajedrez_partidas set estado = 'terminada', resultado = p_res, motivo = p_motivo, oferta = null, ultima = now()
-   where id = p_id and estado = 'en_curso' returning * into par;
+  -- el reloj de quien tenía el turno se guarda con lo que de verdad le quedaba (0 si se le acabó el tiempo)
+  update public.ajedrez_partidas as p set estado = 'terminada', resultado = p_res, motivo = p_motivo, oferta = null, ultima = now(),
+      rel_b = case when split_part(p.fen, ' ', 2) = 'w' then coalesce(privado.ajz_restante(p, 'w'), p.rel_b) else p.rel_b end,
+      rel_n = case when split_part(p.fen, ' ', 2) = 'b' then coalesce(privado.ajz_restante(p, 'b'), p.rel_n) else p.rel_n end
+   where p.id = p_id and p.estado = 'en_curso' returning * into par;
   if not found then return; end if;
   if cardinality(par.jugadas) < 2 or p_res is null then return; end if;
   insert into public.ajedrez_elo (usuario_id) values (par.blancas), (par.negras) on conflict do nothing;
@@ -5732,7 +5735,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 declare x public.ajedrez_partidas;
 begin
   delete from public.ajedrez_cola where visto < now() - interval '40 seconds';
-  for x in select * from public.ajedrez_partidas where estado = 'en_curso' and modo <> 'sin' loop
+  for x in select * from public.ajedrez_partidas where estado = 'en_curso' and modo <> 'sin' for update skip locked loop
     if privado.ajz_restante(x, split_part(x.fen, ' ', 2)) = 0 then
       perform privado.ajedrez_fin(x.id, case when split_part(x.fen, ' ', 2) = 'w' then '0-1' else '1-0' end, 'tiempo');
     end if;
