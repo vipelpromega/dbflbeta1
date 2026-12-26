@@ -105,16 +105,19 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 .ajz-comidas b { font-size: 12px; margin-left: 8px; }
 
 /* Buscando rival: tarjeta flotante con el mapa y la lupa */
-.ajz-capa { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(2, 4, 9, .82); animation: ajz-aparece .25s both; }
+.ajz-capa { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .5); animation: ajz-aparece .25s both; }
 .ajz-capa[hidden] { display: none; }
-.ajz-capa-card { width: min(100%, 520px); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: clamp(16px, 3vw, 32px); text-align: center; border-radius: 22px; background: #0b0f19; color: #d5dbe8; border: 1px solid #222a3b; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); animation: ajz-sube .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+/* la tarjeta sigue el tema y el diseño elegidos, igual que las tarjetas flotantes */
+.ajz-capa-card { width: min(100%, 520px); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: clamp(16px, 3vw, 32px); text-align: center; background: var(--flyout); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-dialog); animation: ajz-sube .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+html[data-diseno="moderno"] .ajz-capa-card { border-radius: 20px; }
+html[data-diseno="moderno"] .ajz-capa { backdrop-filter: blur(7px) saturate(1.1); -webkit-backdrop-filter: blur(7px) saturate(1.1); }
 .ajz-mapa { position: relative; }
-.ajz-mapa img { display: block; width: 100%; height: auto; }
+/* la silueta se pinta con el color del texto del tema */
+.ajz-mundo { width: 100%; aspect-ratio: 1000 / 395; background: var(--text); opacity: .22; -webkit-mask: url("../img/mundo.svg") center / contain no-repeat; mask: url("../img/mundo.svg") center / contain no-repeat; }
 /* la lupa recorre un ocho tumbado (∞) sobre el mapa, sin inclinarse */
 .ajz-lupa { position: absolute; width: 11%; aspect-ratio: 1; left: 44.5%; top: 35%; will-change: transform; }
-.ajz-lupa svg { width: 100%; height: 100%; fill: rgba(150, 165, 200, .18); stroke: #8b96ae; stroke-width: 9; stroke-linecap: round; }
+.ajz-lupa svg { width: 100%; height: 100%; fill: rgba(128, 140, 170, .2); stroke: var(--accent); stroke-width: 9; stroke-linecap: round; }
 .ajz-capa-card p { margin: 16px 0 14px; font-size: 15px; font-weight: 500; }
-.ajz-capa-card .btn.secondary { color: #d5dbe8; background: #151b2a; border-color: #2c3549; }
 @media (prefers-reduced-motion: reduce) { .ajz-lupa, .ajz-capa, .ajz-capa-card { animation: none; } }
 
 
