@@ -146,7 +146,7 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 .ajz-panel .ajz-acc .btn { flex: 1 1 0; justify-content: center; border-radius: 10px; font-size: 14px; white-space: nowrap; padding-inline: 8px; }
 .ajz-resumen { display: flex; flex-direction: column; gap: 6px; }
 .ajz-res-fila { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 12px; background: rgba(128, 128, 128, .09); }
-.ajz-res-nombre { flex: none; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.ajz-res-nombre { flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
 .ajz-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; flex: 1; }
 .ajz-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .ajz-chip .ajz-calidad { width: 18px; height: 18px; }
@@ -216,3 +216,6 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 }
 
 @media (max-width: 1000px) { .ajz-panel { height: auto; min-height: 0; } .ajz-panel .ajz-chat { flex: none; height: 140px; } }
+.ajz-compu .ajz-acc { margin-top: 14px; }
+.ajz-panel.contra-compu .ajz-jugadas { flex: 1 1 60px; max-height: none; }
+.ajz-panel .ajz-chat[hidden], .ajz-panel .ajz-emojis[hidden], .ajz-panel .ajz-escribir[hidden] { display: none; }

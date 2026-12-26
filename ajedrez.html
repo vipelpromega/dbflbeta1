@@ -116,6 +116,30 @@
             <ul class="ajz-retos" id="ajz-retos"></ul>
           </section>
 
+          <section class="card ajz-compu" aria-labelledby="ajz-compu-t">
+            <h2 class="card-t" id="ajz-compu-t">Contra la computadora</h2>
+            <p class="nota">Practica sin reloj. No cuenta para tu Elo.</p>
+            <fieldset class="ajz-modos">
+              <legend>Nivel</legend>
+              <label><input type="radio" name="ajz-nivel" value="1"><span>Principiante</span></label>
+              <label><input type="radio" name="ajz-nivel" value="2"><span>Fácil</span></label>
+              <label><input type="radio" name="ajz-nivel" value="3" checked><span>Intermedio</span></label>
+              <label><input type="radio" name="ajz-nivel" value="4"><span>Difícil</span></label>
+              <label><input type="radio" name="ajz-nivel" value="5"><span>Experto</span></label>
+              <label><input type="radio" name="ajz-nivel" value="6"><span>Máximo</span></label>
+            </fieldset>
+            <fieldset class="ajz-modos">
+              <legend>Juegas con</legend>
+              <label><input type="radio" name="ajz-color" value="blancas" checked><span>Blancas</span></label>
+              <label><input type="radio" name="ajz-color" value="negras"><span>Negras</span></label>
+              <label><input type="radio" name="ajz-color" value="azar"><span>Al azar</span></label>
+            </fieldset>
+            <div class="ajz-acc">
+              <button class="btn" id="ajz-compu-jugar" type="button">Jugar contra la computadora</button>
+              <button class="btn secondary" id="ajz-compu-seguir" type="button" hidden>Continuar partida</button>
+            </div>
+          </section>
+
           <section class="card ajz-tabla" aria-labelledby="ajz-tabla-t">
             <h2 class="sr-only" id="ajz-tabla-t">Clasificación e historial</h2>
             <div class="ajz-tabs" role="group" aria-label="Clasificación e historial">
@@ -209,6 +233,7 @@
 
   <script src="js/ajedrez-piezas.js"></script>
   <script src="js/ajedrez-analisis.js"></script>
+  <script src="js/ajedrez-compu.js"></script>
   <script src="js/ajedrez.js"></script>
   <script src="js/preferencias.js"></script>
 </body>

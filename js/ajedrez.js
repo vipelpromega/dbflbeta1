@@ -12,12 +12,63 @@
     modo: "Elige un modo de reloj válido.", amigo: "Solo puedes retar a tus amigos.", ocupado: "Uno de los dos ya está en una partida.",
     ya_retado: "Ya enviaste ese reto. Espera la respuesta.", no_existe: "Eso ya no está disponible.", no_turno: "No es tu turno.",
     ilegal: "Esa jugada no está permitida.", terminada: "La partida ya terminó.", no_jugador: "No juegas en esta partida.",
+    motor: "La computadora no pudo arrancar en este navegador.",
     rapido: "Espera un segundo antes de enviar otro mensaje.", texto: "Escribe un mensaje de hasta 120 caracteres.", oferta: "Ya no hay una oferta de tablas."
   };
   function textoError(r) { return r && ERR[r.error] ? t(ERR[r.error]) : A.textoErrorR(r); }
   var MOTIVO = { mate: "Jaque mate", tiempo: "Se acabó el tiempo", abandono: "Abandono", acuerdo: "Tablas por acuerdo", ahogado: "Rey ahogado", material: "Material insuficiente", "50": "Regla de los 50 movimientos", repeticion: "Triple repetición", inactividad: "Cerrada por inactividad" };
   var NOMBRE = { p: "peón", n: "caballo", b: "alfil", r: "torre", q: "dama", k: "rey" };
   function modoTexto(m) { return m === "sin" ? t("Sin reloj") : m.split("+")[0] + " min"; }
+
+  /* ---------- Contra la computadora (sin servidor) ---------- */
+  var compu = null, yo = (A.usuario && A.usuario()) || {};
+  var K_COMPU = "ajz-compu:" + (yo.id || "invitado");
+  function esCompu(id) { return String(id).indexOf("compu") === 0; }
+  function guardada() {
+    try { var g = JSON.parse(localStorage.getItem(K_COMPU)); return g && Array.isArray(g.jugadas) && g.jugadas.every(function (u) { return /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(u); }) ? g : null; }
+    catch (e) { return null; }
+  }
+  function guardar() {
+    if (!compu) return;
+    var v = compu.vista();
+    try {
+      if (v.estado === "en_curso") localStorage.setItem(K_COMPU, JSON.stringify({ id: compu.id, nivel: compu.nivel, color: compu.color, jugadas: v.jugadas }));
+      else localStorage.removeItem(K_COMPU);
+    } catch (e) { /* sin almacenamiento: la partida vive solo en esta página */ }
+  }
+  function nuevaCompu(o) {
+    if (compu) compu.cerrar();
+    var n = window.AjedrezCompu.NIVELES[o.nivel - 1];
+    o.nombreRival = t("Computadora") + " · " + t(n.nombre);
+    compu = window.AjedrezCompu.crear({ id: yo.id, nombre: yo.nombre || t("Tú"), usuario: yo.usuario, avatar: yo.avatar }, o,
+      function () { guardar(); if (compu && partidaId === compu.id) pedir(); },
+      function () { if (compu && partidaId === compu.id) jerr.textContent = textoError({ error: "motor" }); });
+    return compu;
+  }
+  // Las acciones de una partida contra la computadora se resuelven aquí; el resto va al servidor
+  function api(accionNombre, args) {
+    if (!args || !esCompu(args.p_id)) return A.ajedrez(accionNombre, args);
+    if (!compu || compu.id !== args.p_id) return Promise.resolve({ ok: false, error: "no_existe" });
+    var r = accionNombre === "ver" ? compu.ver()
+      : accionNombre === "mover" ? compu.mover(args.p_uci)
+      : accionNombre === "accion" && args.p_accion === "abandonar" ? compu.abandonar()
+      : accionNombre === "revancha" ? Promise.resolve({ ok: true, partida: { id: nuevaCompu({ nivel: compu.nivel, color: compu.color === "blancas" ? "negras" : "blancas" }).id } })
+      : Promise.resolve({ ok: false, error: "no_existe" });
+    return r.then(function (x) { guardar(); return x; });
+  }
+  function pintarCompu() { $("ajz-compu-seguir").hidden = !guardada(); }
+  function jugarCompu(o) {
+    if (estado === "buscando") cancelarBusqueda();
+    nuevaCompu(o); guardar(); abrir(compu.id);
+  }
+  $("ajz-compu-jugar").addEventListener("click", function () {
+    var n = +document.querySelector('input[name="ajz-nivel"]:checked').value, c = document.querySelector('input[name="ajz-color"]:checked').value;
+    jugarCompu({ nivel: n, color: c === "azar" ? (Math.random() < 0.5 ? "blancas" : "negras") : c });
+  });
+  $("ajz-compu-seguir").addEventListener("click", function () {
+    var g = guardada(); if (!g) return pintarCompu();
+    if (compu && compu.id === g.id) abrir(compu.id); else jugarCompu(g);
+  });
 
   /* ---------- Sonidos (sintetizados) ---------- */
   var audio = null;
@@ -574,7 +625,7 @@
     pendiente = { o: casillaDe(uci.slice(0, 2)), d: casillaDe(uci.slice(2, 4)) };
     pintarTablero();
     if (animar !== false) deslizarJugada(uci);
-    A.ajedrez("mover", { p_id: id, p_uci: uci }).then(function (r) {
+    api("mover", { p_id: id, p_uci: uci }).then(function (r) {
       enviando = false; pendiente = null;
       if (id !== partidaId) return;
       if (!r || !r.ok) { jerr.textContent = textoError(r); pintarTablero(); return; }
@@ -615,7 +666,7 @@
     if (caja.dataset.firma !== firma) {
       caja.replaceChildren(); caja.dataset.firma = firma; caja.dataset.color = color;
       var d = el("span", "ajz-datos");
-      d.append(el("strong", null, u.nombre), el("span", "ajz-dato", t(color === "blancas" ? "Blancas" : "Negras") + " · Elo " + u.elo), el("span", "ajz-comidas"));
+      d.append(el("strong", null, u.nombre), el("span", "ajz-dato", t(color === "blancas" ? "Blancas" : "Negras") + (u.elo == null ? "" : " · Elo " + u.elo)), el("span", "ajz-comidas"));
       var ins = insignias(roles[u.id]);
       var corte = el("span", "ajz-corte"), nom = d.querySelector("strong");
       nom.after(corte); if (ins) nom.after(ins);
@@ -698,7 +749,7 @@
     $("ajz-estado").textContent = textoEstado();
     if (previa && p.estado === "en_curso" && p.turno === p.color) lanzarPrevia();
     var juego = p.estado === "en_curso" && !!p.color;
-    $("ajz-tablas").hidden = !juego; $("ajz-abandonar").hidden = !juego;
+    $("ajz-tablas").hidden = !juego || !!p.compu; $("ajz-abandonar").hidden = !juego;
     $("ajz-tablas").disabled = !!p.oferta;
     $("ajz-tablas").textContent = t(p.oferta && p.oferta === p.color ? "Tablas ofrecidas" : "Ofrecer tablas");
     $("ajz-oferta").hidden = !(juego && p.oferta && p.oferta !== p.color);
@@ -734,7 +785,7 @@
   function pedir() {
     var id = partidaId, yo = serie, primera = !P;
     var falta = !P || !(P.blancas.id in avatares) || !(P.negras.id in avatares);
-    return A.ajedrez("ver", { p_id: id, p_chat: chatUltimo, p_av: falta }).then(function (r) {
+    return api("ver", { p_id: id, p_chat: chatUltimo, p_av: falta }).then(function (r) {
       if (yo !== serie) return;
       if (!r || !r.ok) { jerr.textContent = textoError(r); return; }
       recibir(r.partida); pintarChat(r.chat || [], primera);
@@ -761,9 +812,11 @@
     ["ajz-arriba", "ajz-abajo"].forEach(function (i) { $(i).replaceChildren(); delete $(i).dataset.firma; });
     $("ajz-estado").textContent = t("Cargando…"); jerr.textContent = ""; corona.hidden = true;
     ["ajz-tablas", "ajz-abandonar", "ajz-revancha", "ajz-oferta"].forEach(function (i) { $(i).hidden = true; });
-    $("ajz-form").hidden = !miembro; $("ajz-emojis").hidden = !miembro;
+    var contra = esCompu(id);
+    $("ajz-form").hidden = $("ajz-emojis").hidden = !miembro || contra; chat.hidden = contra;
+    document.querySelector(".ajz-panel").classList.toggle("contra-compu", contra);
     $("ajz-inicio").hidden = true; $("ajz-juego").hidden = false;
-    try { history.replaceState(null, "", "#partida=" + id); } catch (e) { /* nada */ }
+    try { history.replaceState(null, "", contra ? "#compu" : "#partida=" + id); } catch (e) { /* nada */ }
     tReloj = setInterval(pintarRelojes, 200);
     cicloJuego();
   }
@@ -774,11 +827,11 @@
     ocultarFinal(); document.body.classList.remove("en-partida");
     $("ajz-juego").hidden = true; $("ajz-inicio").hidden = false;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* nada */ }
-    consultar(); cargarVivo(); cargarTabla(); cargarAmigos(); cicloInicio();
+    pintarCompu(); consultar(); cargarVivo(); cargarTabla(); cargarAmigos(); cicloInicio();
   }
   function accion(a) {
     var id = partidaId;
-    A.ajedrez("accion", { p_id: id, p_accion: a }).then(function (r) {
+    api("accion", { p_id: id, p_accion: a }).then(function (r) {
       if (id !== partidaId) return;
       if (!r || !r.ok) { jerr.textContent = textoError(r); return; }
       jerr.textContent = ""; recibir(r.partida);
@@ -795,7 +848,7 @@
     confirmarAb = setTimeout(function () { confirmarAb = null; b.textContent = t("Abandonar"); }, 3000);
   });
   $("ajz-revancha").addEventListener("click", function () {
-    A.ajedrez("revancha", { p_id: partidaId }).then(function (r) {
+    api("revancha", { p_id: partidaId }).then(function (r) {
       if (!r || !r.ok) { jerr.textContent = textoError(r); return; }
       if (r.partida) abrir(r.partida.id);
       else { jerr.textContent = ""; $("ajz-estado").textContent = t("Revancha propuesta. Espera a tu rival."); esperarRevancha(partidaId, serie); }
@@ -829,7 +882,9 @@
   });
   pintarBoton();
   var m = location.hash.match(/^#partida=([0-9a-f-]{36})$/i);
+  pintarCompu();
   if (m) abrir(m[1]);
+  else if (location.hash === "#compu" && guardada()) jugarCompu(guardada());
   else { cargarVivo(); cargarTabla(); cargarAmigos(); consultar(); cicloInicio(); }
   window.addEventListener("pagehide", function () { clearTimeout(tInicio); clearTimeout(tJuego); clearInterval(tReloj); });
 })();
