@@ -302,6 +302,7 @@ La tarjeta de Aplicaciones abre `ajedrez.html`.
 - **Reglas en el servidor:** enroque, captura al paso, coronación, mate, ahogado, material insuficiente, 50 movimientos y triple repetición. Cada jugada se valida en Supabase.
 - **Durante la partida:** abandonar, ofrecer tablas, revancha, chat (120 caracteres) y reacciones.
 - **Repaso:** botones ⏮ ◀ ▶ ⏭, flechas del teclado o clic en cualquier jugada para recorrer la partida, en curso o terminada; desde **Mi historial**, el botón **Repasar** (las partidas se guardan 90 días).
+- **Partida encontrada:** al empezar contra otra persona se presenta el duelo (foto, nombre, color y Elo de ambos) unos segundos; se cierra al tocarlo.
 - **Contra la computadora:** seis niveles (de Principiante a Máximo), eligiendo color. Stockfish juega en tu navegador, no cuenta para el Elo, también vale para invitados y la partida sin terminar se puede continuar.
 - **Calidad de las jugadas:** en plena partida y en el repaso, cada jugada se marca con un icono: Brillante, Genial, Mejor, Excelente, Buena, Imprecisión, Error o Error grave, con un resumen por jugador. Lo calcula [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL, `js/vendor/`) en el navegador de cada persona (ambos jugadores ven las mismas marcas); los criterios son propios, así que no coincidirán siempre con chess.com.
 - **Partidas en vivo:** cualquiera puede mirarlas, incluidos invitados (sin ver los @usuario ni escribir).

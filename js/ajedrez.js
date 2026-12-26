@@ -721,13 +721,32 @@
   $("ajz-final-cerrar").addEventListener("click", ocultarFinal);
   $("ajz-final-revancha").addEventListener("click", function () { ocultarFinal(); $("ajz-revancha").click(); });
 
+  /* ---------- Presentación al encontrar partida: tú contra tu rival ---------- */
+  var tEncontrada = null;
+  function ocultarEncontrada() { clearTimeout(tEncontrada); $("ajz-encontrada").hidden = true; }
+  // solo al empezar una partida propia contra otra persona, y una sola vez
+  function anunciar(p) {
+    if (p.compu || !p.color || p.estado !== "en_curso" || p.jugadas.length > 1) return;
+    try { if (sessionStorage.getItem("ajz-vista:" + p.id)) return; sessionStorage.setItem("ajz-vista:" + p.id, "1"); } catch (e) { /* nada */ }
+    [["ajz-enc-yo", p.color], ["ajz-enc-rival", p.color === "blancas" ? "negras" : "blancas"]].forEach(function (x) {
+      var u = p[x[1]];
+      $(x[0]).replaceChildren(avatar({ nombre: u.nombre, usuario: u.usuario, avatar: avatares[u.id] }), el("strong", null, u.nombre),
+        el("span", null, t(x[1] === "blancas" ? "Blancas" : "Negras") + " · Elo " + u.elo));
+    });
+    $("ajz-encontrada").hidden = false; sonar("msg");
+    // corta: con reloj, el tiempo de las blancas ya está corriendo
+    tEncontrada = setTimeout(ocultarEncontrada, 2800);
+  }
+  $("ajz-encontrada").addEventListener("click", ocultarEncontrada);
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") ocultarEncontrada(); });
+
   function recibir(p) {
     var antes = P;
     ["blancas", "negras"].forEach(function (c) { if (p[c].avatar !== undefined) avatares[p[c].id] = p[c].avatar; if (p[c].roles) roles[p[c].id] = p[c].roles; });
     // una respuesta atrasada no puede deshacer una jugada ya pintada
     if (antes && antes.id === p.id && (p.jugadas.length < antes.jugadas.length || (antes.estado === "terminada" && p.estado === "en_curso"))) return;
     P = p; recibido = performance.now();
-    if (!antes) construirTablero();
+    if (!antes) { construirTablero(); anunciar(p); }
     if (arrastre && (p.estado !== "en_curso" || fenTablero(p.fen)[arrastre.i] !== fenTablero(antes ? antes.fen : p.fen)[arrastre.i])) { soltarArrastre(); sel = null; }
     if (p.estado !== "en_curso") { previa = null; clearTimeout(tPrevia); }
     var nuevas = antes && p.jugadas.length > antes.jugadas.length;
@@ -807,7 +826,7 @@
     soltarArrastre(); previa = null; clearTimeout(tPrevia); repaso = null; cancelarAnalisis(); serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
     clearTimeout(tInicio); clearInterval(tReloj);
     lanzando = false; intento++; ocupado = false; pintarCapa();
-    ocultarFinal(); document.body.classList.add("en-partida");
+    ocultarFinal(); ocultarEncontrada(); document.body.classList.add("en-partida");
     chat.replaceChildren(); tablero.replaceChildren(); $("ajz-jugadas").replaceChildren(); delete $("ajz-jugadas").dataset.n;
     ["ajz-arriba", "ajz-abajo"].forEach(function (i) { $(i).replaceChildren(); delete $(i).dataset.firma; });
     $("ajz-estado").textContent = t("Cargando…"); jerr.textContent = ""; corona.hidden = true;
@@ -824,7 +843,7 @@
     soltarArrastre(); cancelarAnalisis(); previa = null; clearTimeout(tPrevia); pendiente = null; enviando = false;
     serie++; partidaId = null; P = null;
     clearTimeout(tJuego); clearInterval(tReloj);
-    ocultarFinal(); document.body.classList.remove("en-partida");
+    ocultarFinal(); ocultarEncontrada(); document.body.classList.remove("en-partida");
     $("ajz-juego").hidden = true; $("ajz-inicio").hidden = false;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* nada */ }
     pintarCompu(); consultar(); cargarVivo(); cargarTabla(); cargarAmigos(); cicloInicio();

@@ -219,3 +219,20 @@ body:has(.ajz-mano) .ajz-c { cursor: grabbing; }
 .ajz-compu .ajz-acc { margin-top: 14px; }
 .ajz-panel.contra-compu .ajz-jugadas { flex: 1 1 60px; max-height: none; }
 .ajz-panel .ajz-chat[hidden], .ajz-panel .ajz-emojis[hidden], .ajz-panel .ajz-escribir[hidden] { display: none; }
+
+/* Partida encontrada */
+.ajz-encontrada { cursor: pointer; }
+.ajz-enc-card { width: min(560px, calc(100vw - 32px)); box-sizing: border-box; padding: 28px 20px 32px; border-radius: 22px; background: #121a2b; color: #fff; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, .5); animation: ajz-enc-aparece .3s ease-out both; }
+.ajz-enc-card h2 { margin: 0 0 22px; font-size: clamp(20px, 5vw, 26px); }
+.ajz-enc-duelo { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.ajz-enc-jug { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: ajz-enc-izq .45s .1s cubic-bezier(.2, 1.3, .4, 1) both; }
+#ajz-enc-rival { animation-name: ajz-enc-der; }
+.ajz-enc-jug > :first-child { width: clamp(72px, 22vw, 104px); height: clamp(72px, 22vw, 104px); font-size: 36px; margin-bottom: 6px; box-shadow: 0 0 0 4px rgba(76, 141, 255, .7); }
+#ajz-enc-rival > :first-child { box-shadow: 0 0 0 4px rgba(224, 64, 63, .7); }
+.ajz-enc-jug strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.ajz-enc-jug > span:last-child { font-size: 13px; opacity: .7; }
+.ajz-enc-vs { font-size: 28px; font-weight: 900; font-style: italic; opacity: .85; }
+@keyframes ajz-enc-aparece { from { opacity: 0; transform: scale(.94); } }
+@keyframes ajz-enc-izq { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes ajz-enc-der { from { opacity: 0; transform: translateX(40px); } }
+@media (prefers-reduced-motion: reduce) { .ajz-enc-card, .ajz-enc-jug { animation: none; } }
