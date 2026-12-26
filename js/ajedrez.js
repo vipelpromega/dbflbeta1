@@ -163,7 +163,7 @@
   function responder(id, si) {
     A.ajedrez("reto_responder", { p_id: id, p_acepta: si }).then(function (r) {
       if (!r || !r.ok) { err.textContent = textoError(r); return consultar(); }
-      if (r.partida) abrir(r.partida.id); else consultar();
+      if (r.partida) entrar(r.partida.id); else consultar();
     });
   }
   function aplicarEstado(r) {
@@ -174,7 +174,7 @@
     enviadosAntes = (r.enviados || []).length;
     pintarRetos(r); pintarBoton(); pintarCola(r.en_cola);
     $("ajz-tabla-resumen").textContent = "Elo " + r.elo + " · " + r.ganadas + " " + t("ganadas") + " · " + r.empatadas + " " + t("tablas") + " · " + r.perdidas + " " + t("perdidas");
-    if (estado === "partida" && esperaba && !partidaId) abrir(miPartida);
+    if (estado === "partida" && esperaba && !partidaId) entrar(miPartida);
   }
   var enviadosAntes = 0;
   function consultar() { return miembro ? A.ajedrez("estado").then(aplicarEstado) : Promise.resolve(); }
@@ -191,7 +191,7 @@
       // rival al instante: la tarjeta se ve un momento antes de abrir la partida
       setTimeout(function () {
         if (yo !== intento) return;
-        lanzando = false; estado = "partida"; miPartida = r.partida.id; pintarBoton(); abrir(r.partida.id);
+        lanzando = false; estado = "partida"; miPartida = r.partida.id; pintarBoton(); entrar(r.partida.id);
       }, Math.max(0, 1500 - (Date.now() - desde)));
     }, function () { if (yo === intento) { ocupado = false; lanzando = false; pintarBoton(); } });
   });
@@ -721,24 +721,49 @@
   $("ajz-final-cerrar").addEventListener("click", ocultarFinal);
   $("ajz-final-revancha").addEventListener("click", function () { ocultarFinal(); $("ajz-revancha").click(); });
 
-  /* ---------- Presentación al encontrar partida: tú contra tu rival ---------- */
-  var tEncontrada = null;
-  function ocultarEncontrada() { clearTimeout(tEncontrada); $("ajz-encontrada").hidden = true; }
-  // solo al empezar una partida propia contra otra persona, y una sola vez
-  function anunciar(p) {
-    if (p.compu || !p.color || p.estado !== "en_curso" || p.jugadas.length > 1) return;
-    try { if (sessionStorage.getItem("ajz-vista:" + p.id)) return; sessionStorage.setItem("ajz-vista:" + p.id, "1"); } catch (e) { /* nada */ }
-    [["ajz-enc-yo", p.color], ["ajz-enc-rival", p.color === "blancas" ? "negras" : "blancas"]].forEach(function (x) {
-      var u = p[x[1]];
-      $(x[0]).replaceChildren(avatar({ nombre: u.nombre, usuario: u.usuario, avatar: avatares[u.id] }), el("strong", null, u.nombre),
-        el("span", null, t(x[1] === "blancas" ? "Blancas" : "Negras") + " · Elo " + u.elo));
-    });
-    $("ajz-encontrada").hidden = false; sonar("msg");
-    // corta: con reloj, el tiempo de las blancas ya está corriendo
-    tEncontrada = setTimeout(ocultarEncontrada, 2800);
+  /* ---------- Partida encontrada: tarjeta en el inicio de Ajedrez, pantalla de carga y después el juego ---------- */
+  var tEncontrada = null, presentando = null, seguirEncontrada = null;
+  function ocultarEncontrada() { clearTimeout(tEncontrada); seguirEncontrada = null; $("ajz-encontrada").hidden = true; }
+  function entrar(id) {
+    if (partidaId === id || presentando === id) return;
+    if (partidaId) cerrar(); // revancha: primero se vuelve al inicio
+    presentando = id;
+    A.ajedrez("ver", { p_id: id, p_chat: 0, p_av: true }).then(function (r) {
+      if (presentando !== id) return;
+      var p = r && r.ok ? r.partida : null, visto = false;
+      // solo al empezar una partida propia, y una sola vez
+      if (p && p.color && p.estado === "en_curso" && p.jugadas.length <= 1) {
+        try { visto = !!sessionStorage.getItem("ajz-vista:" + id); sessionStorage.setItem("ajz-vista:" + id, "1"); } catch (e) { /* nada */ }
+      } else visto = true;
+      if (visto) return abrir(id);
+      [["ajz-enc-yo", p.color], ["ajz-enc-rival", p.color === "blancas" ? "negras" : "blancas"]].forEach(function (x) {
+        var u = p[x[1]];
+        $(x[0]).replaceChildren(avatar({ nombre: u.nombre, usuario: u.usuario, avatar: u.avatar }), el("strong", null, u.nombre),
+          el("span", null, t(x[1] === "blancas" ? "Blancas" : "Negras") + " · Elo " + u.elo));
+      });
+      $("ajz-encontrada").hidden = false; sonar("msg");
+      seguirEncontrada = function () { ocultarEncontrada(); cargarPartida(id); };
+      tEncontrada = setTimeout(seguirEncontrada, 2500);
+    }, function () { if (presentando === id) abrir(id); });
   }
-  $("ajz-encontrada").addEventListener("click", ocultarEncontrada);
-  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") ocultarEncontrada(); });
+  // la misma pantalla de carga de la página, hasta que el tablero está listo
+  function cargarPartida(id) {
+    var capa = el("div", "pantalla-carga"), desde = Date.now();
+    capa.setAttribute("role", "status"); capa.setAttribute("aria-label", t("Cargando…"));
+    capa.appendChild(el("div", "pantalla-carga-rueda"));
+    document.body.appendChild(capa);
+    setTimeout(function () {
+      abrir(id);
+      var mirar = setInterval(function () {
+        var pasado = Date.now() - desde;
+        if (pasado < 900 || (!P && partidaId === id && pasado < 5000)) return;
+        clearInterval(mirar); capa.classList.add("fuera");
+        setTimeout(function () { capa.remove(); }, 500);
+      }, 100);
+    }, 250); // primero la capa cubre el inicio
+  }
+  $("ajz-encontrada").addEventListener("click", function () { if (seguirEncontrada) seguirEncontrada(); });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && seguirEncontrada) seguirEncontrada(); });
 
   function recibir(p) {
     var antes = P;
@@ -746,7 +771,7 @@
     // una respuesta atrasada no puede deshacer una jugada ya pintada
     if (antes && antes.id === p.id && (p.jugadas.length < antes.jugadas.length || (antes.estado === "terminada" && p.estado === "en_curso"))) return;
     P = p; recibido = performance.now();
-    if (!antes) { construirTablero(); anunciar(p); }
+    if (!antes) construirTablero();
     if (arrastre && (p.estado !== "en_curso" || fenTablero(p.fen)[arrastre.i] !== fenTablero(antes ? antes.fen : p.fen)[arrastre.i])) { soltarArrastre(); sel = null; }
     if (p.estado !== "en_curso") { previa = null; clearTimeout(tPrevia); }
     var nuevas = antes && p.jugadas.length > antes.jugadas.length;
@@ -823,7 +848,7 @@
   }
   function abrir(id) {
     if (partidaId === id) return;
-    soltarArrastre(); previa = null; clearTimeout(tPrevia); repaso = null; cancelarAnalisis(); serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
+    presentando = null; soltarArrastre(); previa = null; clearTimeout(tPrevia); repaso = null; cancelarAnalisis(); serie++; partidaId = id; P = null; sel = null; chatUltimo = 0; enviando = false; pendiente = null;
     clearTimeout(tInicio); clearInterval(tReloj);
     lanzando = false; intento++; ocupado = false; pintarCapa();
     ocultarFinal(); ocultarEncontrada(); document.body.classList.add("en-partida");
@@ -869,7 +894,7 @@
   $("ajz-revancha").addEventListener("click", function () {
     api("revancha", { p_id: partidaId }).then(function (r) {
       if (!r || !r.ok) { jerr.textContent = textoError(r); return; }
-      if (r.partida) abrir(r.partida.id);
+      if (r.partida) { if (r.partida.compu || esCompu(r.partida.id)) abrir(r.partida.id); else entrar(r.partida.id); }
       else { jerr.textContent = ""; $("ajz-estado").textContent = t("Revancha propuesta. Espera a tu rival."); esperarRevancha(partidaId, serie); }
     });
   });
@@ -879,7 +904,7 @@
       if (yo !== serie) return;
       A.ajedrez("estado").then(function (r) {
         if (yo !== serie) return;
-        if (r && r.ok && r.estado === "partida") return abrir(r.partida.id);
+        if (r && r.ok && r.estado === "partida") return entrar(r.partida.id);
         if (r && r.ok && r.enviados.some(function (x) { return x.revancha; })) esperarRevancha(id, yo);
       });
     }, 2500);

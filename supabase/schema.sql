@@ -5704,7 +5704,7 @@ create or replace function privado.ajz_restante(p public.ajedrez_partidas, p_col
 returns bigint language sql stable set search_path = '' as $$
   select case when p.modo = 'sin' then null
     else greatest(0, (case when p_color = 'w' then p.rel_b else p.rel_n end)
-      - case when p.estado = 'en_curso' and split_part(p.fen, ' ', 2) = p_color then (extract(epoch from (clock_timestamp() - p.ult_mov)) * 1000)::bigint else 0 end) end;
+      - case when p.estado = 'en_curso' and split_part(p.fen, ' ', 2) = p_color then greatest(0, extract(epoch from (clock_timestamp() - p.ult_mov)) * 1000)::bigint else 0 end) end;
 $$;
 create or replace function privado.ajz_en_partida(p_usuario uuid) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.ajedrez_partidas where estado = 'en_curso' and p_usuario in (blancas, negras));
@@ -5757,8 +5757,9 @@ returns public.ajedrez_partidas language plpgsql security definer set search_pat
 declare par public.ajedrez_partidas; b uuid; n uuid; base bigint := privado.ajz_base_ms(p_modo);
 begin
   if p_intercambiar then b := p_b; n := p_a; elsif random() < 0.5 then b := p_a; n := p_b; else b := p_b; n := p_a; end if;
-  insert into public.ajedrez_partidas (blancas, negras, modo, inc_ms, rel_b, rel_n, legales, visto_b, visto_n)
-  values (b, n, p_modo, 0, base, base, privado.ajz_legales('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'), now(), now())
+  -- el reloj arranca unos segundos después: antes se ven la presentación del rival y la pantalla de carga
+  insert into public.ajedrez_partidas (blancas, negras, modo, inc_ms, rel_b, rel_n, legales, visto_b, visto_n, ult_mov)
+  values (b, n, p_modo, 0, base, base, privado.ajz_legales('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'), now(), now(), now() + interval '7 seconds')
   returning * into par;
   delete from public.ajedrez_cola where usuario_id in (p_a, p_b);
   return par;
