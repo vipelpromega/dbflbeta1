@@ -18,7 +18,9 @@
   function textoError(r) { return r && ERR[r.error] ? t(ERR[r.error]) : A.textoErrorR(r); }
   var MOTIVO = { mate: "Jaque mate", tiempo: "Se acabó el tiempo", abandono: "Abandono", acuerdo: "Tablas por acuerdo", ahogado: "Rey ahogado", material: "Material insuficiente", "50": "Regla de los 50 movimientos", repeticion: "Triple repetición", inactividad: "Cerrada por inactividad" };
   var NOMBRE = { p: "peón", n: "caballo", b: "alfil", r: "torre", q: "dama", k: "rey" };
-  function modoTexto(m) { return m === "sin" ? t("Sin reloj") : m.split("+")[0] + " min"; }
+  function modoTexto(m) { var x = m.split("+"); return m === "sin" ? t("Sin reloj") : x[0] + " min" + (+x[1] ? " + " + x[1] + " s" : ""); }
+  // sin señales durante 20 s (página cerrada, sin internet o en otra pestaña)
+  function desconectado(color) { return !!(P.estado === "en_curso" && color !== P.color && P.ausente && P.ausente[color] >= 20); }
 
   /* ---------- Contra la computadora (sin servidor) ---------- */
   var compu = null, yo = (A.usuario && A.usuario()) || {};
@@ -673,12 +675,15 @@
       caja.append(avatar({ nombre: u.nombre, usuario: u.usuario, avatar: avatares[u.id] }), d);
       if (P.reloj) { var r = el("span", "ajz-reloj"); r.dataset.color = color; caja.appendChild(r); }
     }
+    var fuera = desconectado(color), aviso = caja.querySelector(".ajz-fuera");
+    if (fuera && !aviso) { aviso = el("span", "ajz-fuera", t("Desconectado")); aviso.setAttribute("role", "status"); caja.querySelector(".ajz-datos").appendChild(aviso); }
+    else if (!fuera && aviso) aviso.remove();
   }
   function textoEstado() {
     if (repaso != null) return t("Repaso") + ": " + repaso + " / " + P.jugadas.length;
     if (P.estado === "en_curso") {
       if (!P.color) return t(P.turno === "blancas" ? "Juegan las blancas" : "Juegan las negras") + (P.jaque ? " · " + t("jaque") : "");
-      return t(P.turno === P.color ? "Tu turno" : "Turno del rival") + (P.jaque ? " · " + t("jaque") : "") + (previa ? " · " + t("jugada preparada") : "");
+      return t(P.turno === P.color ? "Tu turno" : "Turno del rival") + (P.jaque ? " · " + t("jaque") : "") + (desconectado(P.color === "blancas" ? "negras" : "blancas") ? " · " + t("rival desconectado") : "") + (previa ? " · " + t("jugada preparada") : "");
     }
     var res = P.resultado;
     var cab = !res ? t("Partida cerrada") : res === "1/2-1/2" ? t("Tablas") :

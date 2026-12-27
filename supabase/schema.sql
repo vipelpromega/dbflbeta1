@@ -5697,7 +5697,8 @@ create or replace function privado.ajz_clave(fen text) returns text language sql
   select split_part(fen, ' ', 1) || ' ' || split_part(fen, ' ', 2) || ' ' || split_part(fen, ' ', 3) || ' ' || split_part(fen, ' ', 4);
 $$;
 create or replace function privado.ajz_base_ms(p_modo text) returns bigint language sql immutable set search_path = '' as $$
-  select case p_modo when '3+0' then 180000 when '5+0' then 300000 when '10+0' then 600000 else 0 end::bigint;
+  select case p_modo when '3+0' then 180000 when '5+0' then 300000 when '10+0' then 600000
+                     when '3+2' then 180000 when '5+3' then 300000 when '10+5' then 600000 else 0 end::bigint;
 $$;
 -- Tiempo que le queda a un color ('w' o 'b'), ya descontado lo que lleva pensando si es su turno; NULL si no hay reloj
 create or replace function privado.ajz_restante(p public.ajedrez_partidas, p_color text)
@@ -5759,7 +5760,7 @@ begin
   if p_intercambiar then b := p_b; n := p_a; elsif random() < 0.5 then b := p_a; n := p_b; else b := p_b; n := p_a; end if;
   -- el reloj arranca unos segundos después: antes se ven la presentación del rival y la pantalla de carga
   insert into public.ajedrez_partidas (blancas, negras, modo, inc_ms, rel_b, rel_n, legales, visto_b, visto_n, ult_mov)
-  values (b, n, p_modo, 0, base, base, privado.ajz_legales('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'), now(), now(), now() + interval '7 seconds')
+  values (b, n, p_modo, case when p_modo like '%+%' then split_part(p_modo, '+', 2)::int * 1000 else 0 end, base, base, privado.ajz_legales('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'), now(), now(), now() + interval '7 seconds')
   returning * into par;
   delete from public.ajedrez_cola where usuario_id in (p_a, p_b);
   return par;
@@ -5784,6 +5785,9 @@ begin
     'reloj', case when par.modo = 'sin' then null else jsonb_build_object('blancas', privado.ajz_restante(par, 'w'), 'negras', privado.ajz_restante(par, 'b')) end,
     'jaque', par.estado = 'en_curso' and privado.ajz_en_jaque(par.fen),
     'legales', case when par.estado = 'en_curso' and ((turno = 'w' and par.blancas = p_yo) or (turno = 'b' and par.negras = p_yo)) then to_jsonb(par.legales) else '[]'::jsonb end,
+    -- segundos desde la última señal de cada jugador (para avisar de un rival desconectado)
+    'ausente', case when par.estado = 'en_curso' then jsonb_build_object(
+      'blancas', floor(extract(epoch from (now() - par.visto_b)))::int, 'negras', floor(extract(epoch from (now() - par.visto_n)))::int) end,
     'oferta', case par.oferta when 'w' then 'blancas' when 'b' then 'negras' end,
     'resultado', par.resultado, 'motivo', par.motivo, 'delta_blancas', par.delta_b, 'delta_negras', par.delta_n,
     'rival', case when col is null then null else case when col = 'blancas' then par.negras else par.blancas end end);
@@ -5796,7 +5800,7 @@ declare v public.usuarios; par public.ajedrez_partidas; rival uuid;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
-  if p_modo is null or p_modo not in ('sin', '3+0', '5+0', '10+0') then return jsonb_build_object('ok', false, 'error', 'modo'); end if;
+  if p_modo is null or p_modo not in ('sin', '3+0', '5+0', '10+0', '3+2', '5+3', '10+5') then return jsonb_build_object('ok', false, 'error', 'modo'); end if;
   perform privado.ajedrez_limpiar();
   select * into par from public.ajedrez_partidas where estado = 'en_curso' and v.id in (blancas, negras) order by creada desc limit 1;
   if found then return jsonb_build_object('ok', true, 'estado', 'partida', 'partida', privado.ajedrez_vista(par, v.id, true, true)); end if;
@@ -5985,7 +5989,7 @@ declare v public.usuarios; id_ uuid;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
-  if p_modo is null or p_modo not in ('sin', '3+0', '5+0', '10+0') then return jsonb_build_object('ok', false, 'error', 'modo'); end if;
+  if p_modo is null or p_modo not in ('sin', '3+0', '5+0', '10+0', '3+2', '5+3', '10+5') then return jsonb_build_object('ok', false, 'error', 'modo'); end if;
   perform privado.ajedrez_limpiar();
   if not exists (select 1 from public.amistades a where a.usuario = v.id and a.amigo = p_usuario)
      or not exists (select 1 from public.usuarios where id = p_usuario and not suspendida and not es_bot) then
@@ -5997,7 +6001,8 @@ begin
   end if;
   insert into public.ajedrez_retos (de, para, modo) values (v.id, p_usuario, p_modo) returning id into id_;
   perform privado.bot_decir(p_usuario, v.nombre || ' le ha retado a una partida de ajedrez'
-    || case when p_modo = 'sin' then ' sin reloj' else ' de ' || split_part(p_modo, '+', 1) || ' minutos' end
+    || case when p_modo = 'sin' then ' sin reloj' else ' de ' || split_part(p_modo, '+', 1) || ' minutos'
+              || case when split_part(p_modo, '+', 2) = '0' then '' else ' más ' || split_part(p_modo, '+', 2) || ' segundos por jugada' end end
     || '. Puede aceptar el reto desde la página de Ajedrez.');
   return jsonb_build_object('ok', true, 'id', id_);
 end $$;

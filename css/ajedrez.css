@@ -242,3 +242,5 @@ html[data-diseno="moderno"] .ajz-encontrada { backdrop-filter: blur(7px) saturat
 @keyframes ajz-enc-izq { from { opacity: 0; transform: translateX(-40px); } }
 @keyframes ajz-enc-der { from { opacity: 0; transform: translateX(40px); } }
 @media (prefers-reduced-motion: reduce) { .ajz-enc-card, .ajz-enc-jug { animation: none; } }
+.ajz-fuera { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: 999px; background: rgba(224, 64, 63, .16); color: var(--text); font-size: 12px; font-weight: 600; }
+.ajz-fuera::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #e0403f; }
