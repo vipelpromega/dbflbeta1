@@ -128,15 +128,14 @@
   function pintarBoton() {
     pintarCapa();
     btn.classList.toggle("ajz-buscando", estado === "buscando");
-    btn.disabled = estado !== "nada" || ocupado || !miembro;
+    btn.disabled = estado !== "nada" || ocupado;
     btn.querySelector("span").textContent = t(estado === "buscando" ? "Buscando partida…" : "Buscar partida");
     cancelar.hidden = estado !== "buscando";
     volver.hidden = estado !== "partida";
-    $("ajz-modos").disabled = !miembro || estado !== "nada";
-    if (!miembro) texto.textContent = t("Inicia sesión para buscar partida. Las partidas en vivo las puede ver cualquiera.");
-    else if (estado === "buscando") texto.textContent = t("Esperando a otro jugador. Mantén esta página abierta.");
+    $("ajz-modos").disabled = estado !== "nada";
+    if (estado === "buscando") texto.textContent = t("Esperando a otro jugador. Mantén esta página abierta.");
     else if (estado === "partida") texto.textContent = t("Ya tienes una partida en curso.");
-    else texto.textContent = t("Busca un rival conectado y empieza una partida.");
+    else texto.textContent = t(miembro ? "Busca un rival conectado y empieza una partida." : "Juega como invitado: tus partidas no suman puntos Elo.");
   }
   var cola = null;
   function pintarCola(nueva) {
@@ -175,11 +174,11 @@
     miPartida = estado === "partida" ? r.partida.id : null;
     enviadosAntes = (r.enviados || []).length;
     pintarRetos(r); pintarBoton(); pintarCola(r.en_cola);
-    $("ajz-tabla-resumen").textContent = "Elo " + r.elo + " · " + r.ganadas + " " + t("ganadas") + " · " + r.empatadas + " " + t("tablas") + " · " + r.perdidas + " " + t("perdidas");
+    if (miembro) $("ajz-tabla-resumen").textContent = "Elo " + r.elo + " · " + r.ganadas + " " + t("ganadas") + " · " + r.empatadas + " " + t("tablas") + " · " + r.perdidas + " " + t("perdidas");
     if (estado === "partida" && esperaba && !partidaId) entrar(miPartida);
   }
   var enviadosAntes = 0;
-  function consultar() { return miembro ? A.ajedrez("estado").then(aplicarEstado) : Promise.resolve(); }
+  function consultar() { return A.ajedrez("estado").then(aplicarEstado); }
 
   btn.addEventListener("click", function () {
     if (btn.disabled) return;
@@ -227,6 +226,8 @@
     });
   });
 
+  // la revancha es un reto entre cuentas
+  function conInvitado(p) { return !!(p.blancas.invitado || p.negras.invitado); }
   function avatar(u) { var a = el("span", "ajz-av"); A.avatarDe(a, u); return a; }
   function jugadorFila(u) { var j = el("span", "ajz-jug"); j.append(avatar(u), el("span", "ajz-nombre", u.nombre)); return j; }
   function cargarVivo() {
@@ -717,7 +718,7 @@
     $("ajz-final-t").textContent = t(titulo);
     $("ajz-final-sub").textContent = sub;
     $("ajz-final-elo").textContent = d == null ? "" : "Elo " + (d > 0 ? "+" : "") + d;
-    $("ajz-final-revancha").hidden = !P.color;
+    $("ajz-final-revancha").hidden = !P.color || conInvitado(P);
     caja.className = "ajz-final " + (tablas || !res ? "es-tablas" : P.color && (res === "1-0") !== (P.color === "blancas") ? "es-derrota" : "es-victoria");
     // primero se ve el tablero (rey cayendo) y luego la tarjeta
     clearTimeout(tFinal);
@@ -744,7 +745,7 @@
       [["ajz-enc-yo", p.color], ["ajz-enc-rival", p.color === "blancas" ? "negras" : "blancas"]].forEach(function (x) {
         var u = p[x[1]];
         $(x[0]).replaceChildren(avatar({ nombre: u.nombre, usuario: u.usuario, avatar: u.avatar }), el("strong", null, u.nombre),
-          el("span", null, t(x[1] === "blancas" ? "Blancas" : "Negras") + " · Elo " + u.elo));
+          el("span", null, t(x[1] === "blancas" ? "Blancas" : "Negras") + (u.elo == null ? "" : " · Elo " + u.elo)));
       });
       $("ajz-encontrada").hidden = false; sonar("msg");
       seguirEncontrada = function () { ocultarEncontrada(); cargarPartida(id); };
@@ -802,7 +803,7 @@
     $("ajz-tablas").disabled = !!p.oferta;
     $("ajz-tablas").textContent = t(p.oferta && p.oferta === p.color ? "Tablas ofrecidas" : "Ofrecer tablas");
     $("ajz-oferta").hidden = !(juego && p.oferta && p.oferta !== p.color);
-    $("ajz-revancha").hidden = !(p.estado === "terminada" && p.color);
+    $("ajz-revancha").hidden = !(p.estado === "terminada" && p.color && !conInvitado(p));
     var ol = $("ajz-jugadas");
     if (ol.dataset.n !== String(p.jugadas.length)) {
       ol.dataset.n = p.jugadas.length; ol.replaceChildren();

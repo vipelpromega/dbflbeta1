@@ -302,6 +302,7 @@ La tarjeta de Aplicaciones abre `ajedrez.html`.
 - **Reglas en el servidor:** enroque, captura al paso, coronación, mate, ahogado, material insuficiente, 50 movimientos y triple repetición. Cada jugada se valida en Supabase.
 - **Durante la partida:** abandonar, ofrecer tablas, revancha, chat (120 caracteres) y reacciones.
 - **Repaso:** botones ⏮ ◀ ▶ ⏭, flechas del teclado o clic en cualquier jugada para recorrer la partida, en curso o terminada; desde **Mi historial**, el botón **Repasar** (las partidas se guardan 90 días).
+- **Invitados:** sin cuenta también pueden buscar partida en línea; aparecen como **Invitado#N** (el número se conserva en ese navegador). Sus partidas no suman Elo, no escriben en el chat y no tienen retos, revancha ni historial. La llave de invitado solo sirve para el ajedrez.
 - **Reloj con incremento:** además de 3, 5 y 10 minutos, hay 3+2, 5+3 y 10+5 (segundos que se suman en cada jugada).
 - **Rival desconectado:** si no da señales en 20 segundos (cerró la página, perdió internet o cambió de pestaña) aparece un aviso junto a su nombre.
 - **Partida encontrada:** al empezar contra otra persona se presenta el duelo (foto, nombre, color y Elo de ambos) en el inicio de Ajedrez; luego sale la pantalla de carga y el juego. El reloj arranca 7 segundos después de crearse la partida.
