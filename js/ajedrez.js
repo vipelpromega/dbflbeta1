@@ -338,7 +338,8 @@
     tInicio = setTimeout(function () {
       vueltas++;
       var pasos = [];
-      if (!document.hidden) { pasos.push(consultar()); if (vueltas % 3 === 0 && !partidaId) pasos.push(cargarVivo()); }
+      if (!document.hidden || estado === "buscando" || sala) pasos.push(consultar());
+      if (!document.hidden && vueltas % 3 === 0 && !partidaId) pasos.push(cargarVivo());
       Promise.all(pasos).then(cicloInicio, cicloInicio);
     }, 3000);
   }
@@ -797,7 +798,7 @@
         $(x[0]).replaceChildren(avatar({ nombre: u.nombre, usuario: u.usuario, avatar: u.avatar }), el("strong", null, u.nombre),
           el("span", null, t(x[1] === "blancas" ? "Blancas" : "Negras") + (u.elo == null ? "" : " · Elo " + u.elo)));
       });
-      $("ajz-encontrada").hidden = false; sonar("msg");
+      $("ajz-encontrada").hidden = false; A.sonar("aviso");
       seguirEncontrada = function () { ocultarEncontrada(); cargarPartida(id); };
       tEncontrada = setTimeout(seguirEncontrada, 2500);
     }, function () { if (presentando === id) abrir(id); });
@@ -846,6 +847,7 @@
     var movio = p.turno === "blancas" ? "negras" : "blancas";
     if (nuevas && repaso == null && movio !== p.color) deslizarJugada(p.jugadas[p.jugadas.length - 1]);
     if (acaba) animarFinal();
+    if (nuevas && document.hidden && p.color && p.turno === p.color) A.sonar("turno");
     $("ajz-estado").textContent = textoEstado();
     if (previa && p.estado === "en_curso" && p.turno === p.color) lanzarPrevia();
     var juego = p.estado === "en_curso" && !!p.color;
@@ -899,7 +901,8 @@
       // terminada: se sigue mirando, más despacio, por el chat
       tJuego = setTimeout(cicloJuego, !P || P.estado !== "en_curso" ? 4000 : P.color ? 1500 : 2500);
     };
-    if (document.hidden) return seguir();
+    // oculta, solo se sigue consultando mientras juega el rival (para avisar que te toca)
+    if (document.hidden && P && !(P.color && P.estado === "en_curso" && P.turno !== P.color)) return seguir();
     pedir().then(seguir, seguir);
   }
   function abrir(id) {

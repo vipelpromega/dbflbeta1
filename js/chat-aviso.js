@@ -27,6 +27,7 @@
       vistoHasta = Date.now();
       if (!nuevos.length) return;
       var c = nuevos[0];
+      A.sonar("mensaje");
       function mostrar(avatar) {
         A.toast({ nombre: c.otro.nombre, usuario: c.otro.usuario, avatar: avatar, texto: (nuevos.length > 1 ? "(+" + (nuevos.length - 1) + ") " : "") + (c.texto || ""), href: "comunicacion.html?con=" + encodeURIComponent(c.otro.id), ms: 5000 });
       }
@@ -38,14 +39,14 @@
     });
   }
   function consultar() {
-    if (ocupado || document.hidden || A.estado() !== "usuario") return;
+    if (ocupado || (document.hidden && !A.sonidosActivos()) || A.estado() !== "usuario") return;
     ocupado = true;
     A.chatNoLeidos().then(function (r) {
       ocupado = false;
       if (r && r.ok && r.n !== ultimo) {
         var subio = ultimo >= 0 && r.n > ultimo;
         ultimo = r.n; pintar(r.n);
-        if (subio && !enComunicacion) avisar();
+        if (subio && (!enComunicacion || document.hidden)) avisar();
       }
     }, function () { ocupado = false; });
   }

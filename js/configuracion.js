@@ -44,6 +44,9 @@
     letraBtns.forEach((b) => { const on = b.dataset.letra === window.Theme.getLetra(); b.classList.toggle("selected", on); b.setAttribute("aria-pressed", String(on)); });
     contrasteChk.checked = window.Theme.getContraste(); movChk.checked = window.Theme.getMovimiento();
   };
+  const sonChk = document.getElementById("sonidos-chk");
+  sonChk.checked = window.Auth.sonidosActivos();
+  sonChk.addEventListener("change", () => { window.Auth.ponerSonidos(sonChk.checked); if (sonChk.checked) window.Auth.sonar("aviso"); });
   letraBtns.forEach((b) => b.addEventListener("click", () => window.Theme.setLetra(b.dataset.letra)));
   contrasteChk.addEventListener("change", () => window.Theme.setContraste(contrasteChk.checked));
   movChk.addEventListener("change", () => window.Theme.setMovimiento(movChk.checked));

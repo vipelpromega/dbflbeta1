@@ -314,3 +314,6 @@ La tarjeta de Aplicaciones abre `ajedrez.html`.
 - **Avisos:** el bot @dbfl escribe cuando es tu turno y no tienes la partida abierta (un aviso por ausencia), y al recibir un reto o revancha.
 
 Una partida sin reloj sin movimientos durante 30 minutos se cierra sin puntos. Tras actualizar, **vuelve a ejecutar `supabase/schema.sql`**. Código: `js/ajedrez.js`, `js/ajedrez-piezas.js`, `css/ajedrez.css`.
+
+## Sonidos de aviso
+Suenan con notificaciones y mensajes nuevos, al encontrar rival de ajedrez y cuando te toca jugar estando en otra pestaña. Se apagan en Configuración → «Sonidos de aviso» (los sonidos del tablero no cambian). El navegador solo permite sonar después de que hayas tocado la página, y no suenan si está cerrada.

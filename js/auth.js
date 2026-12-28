@@ -582,6 +582,32 @@
     args = args || {}; args.p_token = s.token;
     return rpc(nombre, args, opciones).then(function (r) { if (r.ok) return r; r.error = r.error || "error"; return r; });
   }
+  // ---------- Sonidos de aviso (sintetizados; se pueden apagar en Configuración) ----------
+  var audioAviso = null, ultimoAviso = 0;
+  function sonidosActivos() { try { return localStorage.getItem("sonidos") !== "0"; } catch (e) { return true; } }
+  function ponerSonidos(v) { try { if (v) localStorage.removeItem("sonidos"); else localStorage.setItem("sonidos", "0"); } catch (e) { /* nada */ } }
+  function prepararSonido() {
+    var C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
+    audioAviso = audioAviso || new C(); if (audioAviso.state === "suspended") audioAviso.resume();
+    return true;
+  }
+  // los navegadores solo dejan sonar después de que la persona toca la página
+  ["pointerdown", "keydown"].forEach(function (ev) {
+    document.addEventListener(ev, function () { try { prepararSonido(); } catch (e) { /* nada */ } }, { once: true });
+  });
+  function sonarAviso(tipo) {
+    try {
+      // varios avisos a la vez suenan una sola vez
+      if (!sonidosActivos() || Date.now() - ultimoAviso < 1500 || !prepararSonido() || audioAviso.state !== "running") return;
+      ultimoAviso = Date.now();
+      (tipo === "mensaje" ? [[880, 0], [1175, 0.09]] : tipo === "turno" ? [[523, 0], [784, 0.12]] : [[659, 0], [880, 0.11], [1319, 0.22]]).forEach(function (n) {
+        var o = audioAviso.createOscillator(), g = audioAviso.createGain(), ini = audioAviso.currentTime + n[1];
+        o.type = "sine"; o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.14, ini); g.gain.exponentialRampToValueAtTime(0.001, ini + 0.22);
+        o.connect(g); g.connect(audioAviso.destination); o.start(ini); o.stop(ini + 0.22);
+      });
+    } catch (e) { /* el navegador puede negar el audio */ }
+  }
   var K_AJZ_INV = "ajz-invitado", llaveInvitado = null;
   // La llave vive en la pestaña (sessionStorage): sobrevive a recargar y navegar, y se borra al cerrarla
   function leerLlave() { try { return sessionStorage.getItem(K_AJZ_INV) || llaveInvitado; } catch (e) { return llaveInvitado; } }
@@ -1033,6 +1059,7 @@
     // Ajedrez: buscar partida (emparejamiento) y partidas en vivo
     // Ajedrez: con cuenta, todo; los invitados juegan en línea con una llave propia («Invitado#N»)
     ajedrez: ajedrez,
+    sonar: sonarAviso, sonidosActivos: sonidosActivos, ponerSonidos: ponerSonidos,
     ajedrezResumen: function (usuario) { return rpc("ajedrez_resumen", { p_usuario: usuario }); },
     estadosUsuarios: estadosUsuarios,
     miVisibilidad: miVisibilidad,
@@ -1503,6 +1530,7 @@
         r.items.forEach(function (it) { vistos[clave(it)] = true; });
         firma = r.firma; ponerTotal(r.total);
         if (!primera) {
+          if (nuevas.length) sonarAviso("aviso");
           nuevas.slice(0, 3).forEach(function (it) {
             if (it.tipo === "dispositivo") { toast({ icono: ICONOS.dispositivo, tipo: "aviso", ms: 5000, texto: tr("Nuevo inicio de sesión") + ": " + descDispositivo(it.descripcion), href: "configuracion.html#cuenta" }); return; }
             toast({ nombre: it.nombre, admin: it.admin, fundador: it.fundador, roles: it.roles, usuario: it.usuario, avatar: it.avatar, texto: tr(textoDe(it)) + (it.tipo === "anuncio" ? ": " + it.titulo : ""), href: it.tipo === "anuncio" ? "anuncios.html" : "perfil.html?id=" + encodeURIComponent(it.id), tipo: it.tipo });
@@ -1513,7 +1541,8 @@
       }, function () { cargando = false; });
     }
     function contar() {
-      if (document.hidden) return;
+      // en segundo plano solo se sigue consultando si hay sonidos que dar
+      if (document.hidden && !sonidosActivos()) return;
       notificacionesCantidad().then(function (r) {
         if (!r.ok) return;
         if (vistos === null || r.firma !== firma) sincronizar(); else ponerTotal(r.total);
