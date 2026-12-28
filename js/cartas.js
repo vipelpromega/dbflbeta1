@@ -7,10 +7,11 @@
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
   var ERR = {
-    codigo: "Ese código no existe o ya venció.", empezada: "Esa mesa ya empezó.", llena: "Esa mesa está llena.",
+    codigo: "Ese código no existe o ya venció.", empezada: "Esa sala ya empezó.", llena: "Esa sala está llena.",
+    solo_amigos: "Esa sala es solo para amigos de quien la creó.", vetado: "Te sacaron de esa sala.", solo_cuentas: "Las salas para amigos son solo para cuentas.",
     ilegal: "Esa carta no se puede echar ahora.", no_turno: "No es tu turno.", tarde: "Ya es tarde para eso.",
     no_puedes: "Ahora no se puede.", terminada: "La partida ya terminó.", ya_robaste: "Ya robaste en este turno.",
-    limite: "Hay demasiados invitados ahora mismo. Inténtalo en unos minutos.", no_mesa: "Ya no estás en esa mesa."
+    limite: "Hay demasiados invitados ahora mismo. Inténtalo en unos minutos.", no_mesa: "Ya no estás en esa sala."
   };
   function textoError(r) { return r && ERR[r.error] ? t(ERR[r.error]) : A.textoErrorR(r); }
   var COLOR = { r: "Rojo", a: "Amarillo", v: "Verde", z: "Azul" }, FIGURA = { r: "●", a: "▲", v: "■", z: "◆" };
@@ -63,11 +64,12 @@
   }
   function programar() {
     clearTimeout(timer);
-    if (!M) return;
     timer = setTimeout(function () {
       if (ocupado) return programar();
-      pedir(A.cartas("ver")).then(programar, programar);
-    }, M.estado === "jugando" ? 1200 : 2000);
+      if (M) return void pedir(A.cartas("ver")).then(programar, programar);
+      if (document.hidden) return programar();
+      cargarSalas().then(programar, programar);
+    }, !M ? 3000 : M.estado === "jugando" ? 1200 : 2000);
   }
 
   function suceso(m) {
@@ -164,8 +166,8 @@
     $("uc-inicio").hidden = !!m; $("uc-sala").hidden = !m || m.estado !== "espera"; $("uc-juego").hidden = !m || m.estado === "espera";
     document.body.classList.toggle("uc-jugando", !!m && m.estado !== "espera");
     if (!m) {
-      if (habiaMesa) err.textContent = t("Saliste de la mesa.");
-      habiaMesa = false; clearTimeout(timer); limpiarMesa(); return;
+      if (habiaMesa) err.textContent = t("Saliste de la sala.");
+      habiaMesa = false; limpiarMesa(); cargarSalas(); return;
     }
     habiaMesa = true;
     if (m.estado === "espera") { limpiarMesa(); return pintarSala(m); }
@@ -231,21 +233,53 @@
   }
 
   function limpiarMesa() {
-    ["uc-mano", "uc-rivs", "uc-cima"].forEach(function (i) { $(i).replaceChildren(); delete $(i).dataset.firma; });
+    ["uc-mano", "uc-rivs", "uc-cima", "uc-gente"].forEach(function (i) { $(i).replaceChildren(); delete $(i).dataset.firma; });
+  }
+
+  /* ---------- Lista de salas ---------- */
+  var VIS = { todos: "Todos", amigos: "Solo amigos", codigo: "Con código" }, firmaSalas = null;
+  function cargarSalas() {
+    return A.cartas("salas").then(function (r) {
+      if (!r || !r.ok || M) return;
+      var firma = JSON.stringify(r.salas);
+      if (firma === firmaSalas) return; // sin cambios no se redibuja (no se pierde el foco)
+      firmaSalas = firma;
+      var ul = $("uc-salas"); ul.replaceChildren();
+      $("uc-vacio").hidden = r.salas.length > 0;
+      r.salas.forEach(function (s) {
+        var li = el("li"), av = el("span", "uc-av"), datos = el("span", "uc-datos"), nombre = t("Sala de") + " " + s.nombre;
+        A.avatarDe(av, { usuario: s.nombre, nombre: s.nombre, avatar: s.avatar });
+        datos.append(el("strong", null, nombre), el("span", "uc-cuantas", s.jugadores + "/" + s.cupo + " · " + t(VIS[s.visibilidad])));
+        var b = el("button", "btn secondary", t("Unirme")); b.type = "button"; b.setAttribute("aria-label", t("Unirme") + ": " + nombre);
+        b.addEventListener("click", function () { entrar("codigo", { p_codigo: s.codigo }).then(function (x) { if (x && !x.ok) { firmaSalas = null; cargarSalas(); } }); });
+        li.append(av, datos, b); ul.appendChild(li);
+      });
+    });
   }
 
   function pintarSala(m) {
     $("uc-sala-cod").textContent = m.codigo;
-    $("uc-sala-nota").textContent = t(m.publica ? "Buscando jugadores… La mesa empieza sola con 4, o antes si quien la abrió pulsa «Empezar»." : "Comparte el código o el enlace. Hacen falta al menos 2 jugadores.") +
-      (m.anfitrion ? "" : " " + t("Espera a que empiece."));
-    var ul = $("uc-gente"); ul.replaceChildren();
-    m.jugadores.forEach(function (j) {
+    var nota = m.visibilidad === "todos" ? "Cualquiera puede entrar desde la lista de salas, o con el código." : m.visibilidad === "amigos" ? "Solo tus amigos la ven y pueden entrar." : "No sale en la lista: comparte el código o el enlace.";
+    if (!m.anfitrion) nota = "Espera a que empiece.";
+    $("uc-sala-nota").textContent = t(nota) + " " + m.jugadores.length + "/" + m.cupo;
+    $("uc-vis-fila").hidden = !m.anfitrion;
+    if (document.activeElement !== $("uc-vis-sala")) $("uc-vis-sala").value = m.visibilidad;
+    $("uc-vis-sala").querySelector('[value="amigos"]').disabled = A.estado() !== "usuario";
+    var ul = $("uc-gente"), firma = JSON.stringify([m.yo, m.anfitrion, m.jugadores]);
+    if (ul.dataset.firma !== firma) { ul.dataset.firma = firma; ul.replaceChildren(); } else ul.dataset.igual = "1";
+    if (!ul.dataset.igual) m.jugadores.forEach(function (j) {
       var li = el("li"), av = el("span", "uc-av"); A.avatarDe(av, { usuario: j.nombre, nombre: j.nombre, avatar: j.avatar });
       li.append(av, el("span", null, j.nombre + (j.puesto === m.yo ? " (" + t("tú") + ")" : "")));
+      if (m.anfitrion && j.puesto !== m.yo) {
+        var x = el("button", "btn secondary", t("Expulsar")); x.type = "button"; x.setAttribute("aria-label", t("Expulsar") + " " + j.nombre);
+        x.addEventListener("click", function () { accion("expulsar", { p_carta: String(j.puesto) }); });
+        li.appendChild(x);
+      }
       ul.appendChild(li);
     });
+    delete ul.dataset.igual;
     $("uc-empezar").hidden = !m.anfitrion; $("uc-empezar").disabled = m.jugadores.length < 2;
-    $("uc-bot").hidden = !m.anfitrion || m.jugadores.length >= 4;
+    $("uc-bot").hidden = !m.anfitrion || m.jugadores.length >= m.cupo;
   }
 
   function cerrarColores() { comodin = null; $("uc-colores").hidden = true; }
@@ -260,8 +294,10 @@
     $("uc-colores").appendChild(b);
   });
 
-  $("uc-buscar").addEventListener("click", function () { entrar("buscar"); });
-  $("uc-privada").addEventListener("click", function () { entrar("privada"); });
+  function elegido(n) { return document.querySelector('input[name="' + n + '"]:checked').value; }
+  $("uc-crear").addEventListener("click", function () { entrar("crear", { p_visibilidad: elegido("uc-vis"), p_cupo: +elegido("uc-cupo") }); });
+  $("uc-vis-sala").addEventListener("change", function () { accion("visibilidad", { p_carta: this.value }); });
+  if (A.estado() !== "usuario") { var am = document.querySelector('input[name="uc-vis"][value="amigos"]'); am.disabled = true; am.parentNode.title = t("Las salas para amigos son solo para cuentas."); }
   $("uc-compu").addEventListener("click", function () { entrar("compu", { p_bots: +document.querySelector('input[name="uc-bots"]:checked').value }); });
   $("uc-unir").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -295,5 +331,5 @@
   window.addEventListener("hashchange", leerEnlace);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && M && !ocupado) pedir(A.cartas("ver")).then(programar, programar); });
   // si ya estaba en una mesa (recarga), vuelve a ella
-  pedir(A.cartas("ver")).then(function () { leerEnlace(); programar(); });
+  pedir(A.cartas("ver")).then(function () { if (!M) cargarSalas(); leerEnlace(); programar(); });
 })();

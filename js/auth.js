@@ -634,6 +634,14 @@
     function llamar(token) { a.p_token = token; return rpc("cartas_" + accion, a); }
     if (s) return conSesion("cartas_" + accion, a);
     var llave = leerLlave();
+    // ver la lista de salas no crea un invitado
+    if (accion === "salas") {
+      a.p_token = llave;
+      return rpc("cartas_salas", a).then(function (r) {
+        if (!llave || !r || r.ok || r.error !== "sesion") return r;
+        ponerLlave(null); a.p_token = null; return rpc("cartas_salas", a);
+      });
+    }
     if (!llave && accion !== "entrar") return Promise.resolve(accion === "ver" ? { ok: true, mesa: null } : { ok: false, error: "sesion" });
     function nueva() {
       return rpc("ajedrez_invitado", { p_token: leerLlave() }).then(function (r) { if (r && r.ok) { ponerLlave(r.token); return llamar(r.token); } return r; });

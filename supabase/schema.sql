@@ -6338,7 +6338,9 @@ grant execute on function public.ajedrez_buscar(text, text), public.ajedrez_esta
 create table if not exists public.cartas_mesas (
   id        uuid primary key default gen_random_uuid(),
   codigo    text not null unique,
-  publica   boolean not null default false,
+  visibilidad text not null default 'codigo' check (visibilidad in ('todos', 'amigos', 'codigo')),
+  cupo      int not null default 4 check (cupo between 2 and 4),
+  vetados   uuid[] not null default '{}',
   estado    text not null default 'espera' check (estado in ('espera', 'jugando', 'terminada')),
   mazo      text[] not null default '{}',
   descarte  text[] not null default '{}',
@@ -6362,6 +6364,12 @@ create table if not exists public.cartas_asientos (
   visto   timestamptz not null default now(),
   primary key (mesa, puesto) deferrable initially deferred
 );
+-- salas: quién puede entrar y cuántos (antes solo había mesas públicas o privadas)
+alter table public.cartas_mesas add column if not exists visibilidad text not null default 'codigo' check (visibilidad in ('todos', 'amigos', 'codigo'));
+alter table public.cartas_mesas add column if not exists cupo int not null default 4 check (cupo between 2 and 4);
+alter table public.cartas_mesas add column if not exists vetados uuid[] not null default '{}';
+alter table public.cartas_mesas drop column if exists publica;
+drop function if exists public.cartas_entrar(text, text, text, int);
 alter table public.cartas_mesas enable row level security;
 alter table public.cartas_asientos enable row level security;
 revoke all on public.cartas_mesas, public.cartas_asientos from anon, authenticated;
@@ -6555,7 +6563,7 @@ begin
   select * into m from public.cartas_mesas where id = a.mesa;
   cima := m.descarte[cardinality(m.descarte)];
   return jsonb_build_object('ok', true, 'mesa', jsonb_build_object(
-    'codigo', m.codigo, 'publica', m.publica, 'estado', m.estado, 'turno', m.turno, 'sentido', m.sentido, 'color', m.color,
+    'codigo', m.codigo, 'visibilidad', m.visibilidad, 'cupo', m.cupo, 'estado', m.estado, 'turno', m.turno, 'sentido', m.sentido, 'color', m.color,
     'cima', cima, 'mazo', cardinality(m.mazo), 'yo', a.puesto, 'pendiente', m.pendiente, 'ganador', m.ganador, 'evento', m.evento, 'n', m.n,
     'anfitrion', a.puesto = (select min(puesto) from public.cartas_asientos where mesa = m.id and jugador is not null),
     'quedan', greatest(0, 45 - floor(extract(epoch from (now() - m.ult_mov))))::int,
@@ -6581,42 +6589,80 @@ begin
   update public.cartas_mesas set n = n + 1, ult_mov = now() where id = p_mesa;
 end $$;
 
--- Sentarse: 'buscar' (mesa abierta), 'privada' (con código), 'codigo' (entrar a una), 'compu' (contra p_bots computadoras)
-create or replace function public.cartas_entrar(p_token text, p_modo text, p_codigo text default null, p_bots int default 1)
+-- El anfitrión es la persona sentada en el primer puesto
+create or replace function privado.cart_anfitrion(p_mesa uuid) returns uuid language sql stable security definer set search_path = '' as $$
+  select jugador from public.cartas_asientos where mesa = p_mesa and jugador is not null order by puesto limit 1;
+$$;
+-- Una sala «solo amigos» es para los amigos de quien es anfitrión
+create or replace function privado.cart_admite(p_mesa uuid, p_vis text, p_vetados uuid[], p_yo uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select not coalesce(p_yo = any(p_vetados), false)
+     and (p_vis <> 'amigos' or exists (select 1 from public.amistades a where a.usuario = privado.cart_anfitrion(p_mesa) and a.amigo = p_yo));
+$$;
+create or replace function privado.cart_limpiar() returns void language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.cartas_mesas where ult_mov < now() - interval '30 minutes';
+  delete from public.cartas_mesas t where not exists (select 1 from public.cartas_asientos s where s.mesa = t.id and s.jugador is not null and s.visto >= now() - interval '90 seconds');
+end $$;
+revoke all on function privado.cart_anfitrion(uuid), privado.cart_admite(uuid, text, uuid[], uuid), privado.cart_limpiar() from public, anon, authenticated;
+
+-- Salas que esperan jugadores y en las que puedo entrar (sin identidad: solo las abiertas a todos)
+create or replace function public.cartas_salas(p_token text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare yo uuid;
+begin
+  yo := privado.ajz_quien(p_token);
+  if yo is null and coalesce(p_token, '') <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  perform privado.cart_limpiar();
+  return jsonb_build_object('ok', true, 'salas', coalesce((
+    select jsonb_agg(x.sala order by x.amiga desc, x.ult desc) from (
+      select t.ult_mov as ult, t.visibilidad = 'amigos' as amiga,
+             jsonb_build_object('codigo', t.codigo, 'visibilidad', t.visibilidad, 'cupo', t.cupo, 'nombre', h.nombre, 'avatar', h.avatar,
+               'jugadores', (select count(*) from public.cartas_asientos s where s.mesa = t.id)) as sala
+        from public.cartas_mesas t
+        join lateral (select nombre, avatar from public.cartas_asientos s where s.mesa = t.id and s.jugador is not null order by puesto limit 1) h on true
+       where t.estado = 'espera' and t.visibilidad <> 'codigo' and privado.cart_admite(t.id, t.visibilidad, t.vetados, yo)
+         and (select count(*) from public.cartas_asientos s where s.mesa = t.id) < t.cupo
+       order by t.ult_mov desc limit 30) x), '[]'::jsonb));
+end $$;
+
+-- Sentarse: 'crear' (sala nueva), 'codigo' (entrar a una, de la lista o con su código), 'compu' (contra p_bots computadoras)
+create or replace function public.cartas_entrar(p_token text, p_modo text, p_codigo text default null, p_bots int default 1,
+  p_visibilidad text default 'codigo', p_cupo int default 4)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare yo uuid; dest uuid; c text; m public.cartas_mesas; k int;
 begin
   yo := privado.ajz_quien(p_token);
   if yo is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
-  if p_modo is null or p_modo not in ('buscar', 'privada', 'codigo', 'compu') then return jsonb_build_object('ok', false, 'error', 'modo'); end if;
+  if p_modo is null or p_modo not in ('crear', 'codigo', 'compu') then return jsonb_build_object('ok', false, 'error', 'modo'); end if;
+  if p_modo = 'crear' then
+    if p_visibilidad is null or p_visibilidad not in ('todos', 'amigos', 'codigo') or p_cupo is null or p_cupo not between 2 and 4 then
+      return jsonb_build_object('ok', false, 'error', 'modo'); end if;
+    if p_visibilidad = 'amigos' and privado.ajz_es_invitado(yo) then return jsonb_build_object('ok', false, 'error', 'solo_cuentas'); end if;
+  end if;
   perform pg_advisory_xact_lock(hashtext('cartas'));
-  delete from public.cartas_mesas where ult_mov < now() - interval '30 minutes';
-  delete from public.cartas_mesas t where not exists (select 1 from public.cartas_asientos s where s.mesa = t.id and s.jugador is not null and s.visto >= now() - interval '90 seconds');
+  perform privado.cart_limpiar();
   if p_modo = 'codigo' then
     select * into m from public.cartas_mesas where codigo = upper(btrim(coalesce(p_codigo, ''))) for update;
     if not found then return jsonb_build_object('ok', false, 'error', 'codigo'); end if;
     if exists (select 1 from public.cartas_asientos where mesa = m.id and jugador = yo) then return privado.cart_vista(yo); end if;
+    if not privado.cart_admite(m.id, m.visibilidad, m.vetados, yo) then
+      return jsonb_build_object('ok', false, 'error', case when yo = any(m.vetados) then 'vetado' else 'solo_amigos' end); end if;
     if m.estado = 'jugando' then return jsonb_build_object('ok', false, 'error', 'empezada'); end if;
-    if (select count(*) from public.cartas_asientos where mesa = m.id) >= 4 then return jsonb_build_object('ok', false, 'error', 'llena'); end if;
+    if (select count(*) from public.cartas_asientos where mesa = m.id) >= m.cupo then return jsonb_build_object('ok', false, 'error', 'llena'); end if;
     dest := m.id;
   end if;
   perform privado.cart_sacar(yo);
-  if p_modo = 'buscar' then
-    select t.id into dest from public.cartas_mesas t where t.publica and t.estado = 'espera'
-       and (select count(*) from public.cartas_asientos s where s.mesa = t.id) < 4 order by t.ult_mov limit 1;
-  end if;
   if dest is null then
     loop
       select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + floor(random() * 31)::int, 1), '') into c from generate_series(1, 6);
       exit when not exists (select 1 from public.cartas_mesas where codigo = c);
     end loop;
-    insert into public.cartas_mesas (codigo, publica) values (c, p_modo = 'buscar') returning id into dest;
+    insert into public.cartas_mesas (codigo, visibilidad, cupo)
+      values (c, case when p_modo = 'crear' then p_visibilidad else 'codigo' end, case when p_modo = 'crear' then p_cupo else 4 end) returning id into dest;
   end if;
   perform privado.cart_sentar(dest, yo);
   if p_modo = 'compu' then
     for k in 1..least(3, greatest(1, coalesce(p_bots, 1))) loop perform privado.cart_sentar(dest, null); end loop;
-    perform privado.cart_repartir(dest);
-  elsif (select count(*) from public.cartas_asientos where mesa = dest) = 4 then
     perform privado.cart_repartir(dest);
   end if;
   return privado.cart_vista(yo);
@@ -6637,7 +6683,8 @@ begin
   return privado.cart_vista(yo);
 end $$;
 
--- jugar, robar, pasar, ultima, atrapar, bot (añadir computadora), empezar, salir
+-- jugar, robar, pasar, ultima, atrapar, bot (añadir computadora), empezar, salir,
+-- visibilidad y expulsar (el valor llega en p_carta: la nueva visibilidad o el puesto)
 create or replace function public.cartas_accion(p_token text, p_accion text, p_carta text default null, p_color text default null, p_ultima boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare yo uuid; a public.cartas_asientos; m public.cartas_mesas; e text; k int; anfitrion boolean;
@@ -6665,12 +6712,29 @@ begin
       perform privado.cart_anotar(m.id, 'atrapado', a.puesto, null, m.pendiente);
     else e := 'tarde'; end if;
   elsif p_accion = 'bot' then
-    if anfitrion and m.estado <> 'jugando' and k < 4 then
+    if anfitrion and m.estado <> 'jugando' and k < m.cupo then
       perform privado.cart_sentar(m.id, null);
-      update public.cartas_mesas set publica = false where id = m.id;
     else e := 'no_puedes'; end if;
   elsif p_accion = 'empezar' then
     if anfitrion and m.estado <> 'jugando' and k >= 2 then perform privado.cart_repartir(m.id); else e := 'no_puedes'; end if;
+  elsif p_accion = 'visibilidad' then
+    if anfitrion and p_carta in ('todos', 'amigos', 'codigo') and not (p_carta = 'amigos' and privado.ajz_es_invitado(yo)) then
+      update public.cartas_mesas set visibilidad = p_carta, n = n + 1 where id = m.id;
+    else e := 'no_puedes'; end if;
+  elsif p_accion = 'expulsar' then
+    declare fuera public.cartas_asientos;
+    begin
+      select * into fuera from public.cartas_asientos where mesa = m.id and puesto::text = p_carta;
+      if not anfitrion or m.estado = 'jugando' or not found or fuera.puesto = a.puesto then e := 'no_puedes';
+      elsif fuera.jugador is not null then
+        update public.cartas_mesas set vetados = vetados || fuera.jugador where id = m.id;
+        perform privado.cart_sacar(fuera.jugador);
+      else
+        delete from public.cartas_asientos where mesa = m.id and puesto = fuera.puesto;
+        update public.cartas_asientos set puesto = puesto - 1 where mesa = m.id and puesto > fuera.puesto;
+        update public.cartas_mesas set estado = 'espera', ganador = null, evento = null, n = n + 1 where id = m.id;
+      end if;
+    end;
   elsif p_accion = 'salir' then
     perform privado.cart_sacar(yo);
   else e := 'accion';
@@ -6682,7 +6746,7 @@ end $$;
 revoke all on function privado.cart_baraja(), privado.cart_puede(text, text, text), privado.cart_sig(uuid, int, int), privado.cart_anotar(uuid, text, int, text, int),
   privado.cart_tomar(uuid, int, int), privado.cart_repartir(uuid), privado.cart_jugar(uuid, int, text, text, boolean), privado.cart_robar(uuid, int),
   privado.cart_pasar(uuid, int), privado.cart_sacar(uuid), privado.cart_latir(uuid), privado.cart_vista(uuid), privado.cart_sentar(uuid, uuid) from public, anon, authenticated;
-revoke all on function public.cartas_entrar(text, text, text, int), public.cartas_ver(text), public.cartas_accion(text, text, text, text, boolean) from public, anon, authenticated;
-grant execute on function public.cartas_entrar(text, text, text, int), public.cartas_ver(text), public.cartas_accion(text, text, text, text, boolean) to anon, authenticated;
+revoke all on function public.cartas_entrar(text, text, text, int, text, int), public.cartas_salas(text), public.cartas_ver(text), public.cartas_accion(text, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.cartas_entrar(text, text, text, int, text, int), public.cartas_salas(text), public.cartas_ver(text), public.cartas_accion(text, text, text, text, boolean) to anon, authenticated;
 
 notify pgrst, 'reload schema';
