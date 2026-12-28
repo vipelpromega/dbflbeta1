@@ -6338,6 +6338,7 @@ grant execute on function public.ajedrez_buscar(text, text), public.ajedrez_esta
 create table if not exists public.cartas_mesas (
   id        uuid primary key default gen_random_uuid(),
   codigo    text not null unique,
+  nombre    text,
   visibilidad text not null default 'codigo' check (visibilidad in ('todos', 'amigos', 'codigo')),
   cupo      int not null default 4 check (cupo between 2 and 4),
   vetados   uuid[] not null default '{}',
@@ -6370,6 +6371,8 @@ alter table public.cartas_mesas add column if not exists cupo int not null defau
 alter table public.cartas_mesas add column if not exists vetados uuid[] not null default '{}';
 alter table public.cartas_mesas drop column if exists publica;
 drop function if exists public.cartas_entrar(text, text, text, int);
+drop function if exists public.cartas_entrar(text, text, text, int, text, int);
+alter table public.cartas_mesas add column if not exists nombre text;
 alter table public.cartas_mesas enable row level security;
 alter table public.cartas_asientos enable row level security;
 revoke all on public.cartas_mesas, public.cartas_asientos from anon, authenticated;
@@ -6563,7 +6566,7 @@ begin
   select * into m from public.cartas_mesas where id = a.mesa;
   cima := m.descarte[cardinality(m.descarte)];
   return jsonb_build_object('ok', true, 'mesa', jsonb_build_object(
-    'codigo', m.codigo, 'visibilidad', m.visibilidad, 'cupo', m.cupo, 'estado', m.estado, 'turno', m.turno, 'sentido', m.sentido, 'color', m.color,
+    'codigo', m.codigo, 'titulo', m.nombre, 'visibilidad', m.visibilidad, 'cupo', m.cupo, 'estado', m.estado, 'turno', m.turno, 'sentido', m.sentido, 'color', m.color,
     'cima', cima, 'mazo', cardinality(m.mazo), 'yo', a.puesto, 'pendiente', m.pendiente, 'ganador', m.ganador, 'evento', m.evento, 'n', m.n,
     'anfitrion', a.puesto = (select min(puesto) from public.cartas_asientos where mesa = m.id and jugador is not null),
     'quedan', greatest(0, 45 - floor(extract(epoch from (now() - m.ult_mov))))::int,
@@ -6616,7 +6619,7 @@ begin
   return jsonb_build_object('ok', true, 'salas', coalesce((
     select jsonb_agg(x.sala order by x.amiga desc, x.ult desc) from (
       select t.ult_mov as ult, t.visibilidad = 'amigos' as amiga,
-             jsonb_build_object('codigo', t.codigo, 'visibilidad', t.visibilidad, 'cupo', t.cupo, 'nombre', h.nombre, 'avatar', h.avatar,
+             jsonb_build_object('codigo', t.codigo, 'titulo', t.nombre, 'visibilidad', t.visibilidad, 'cupo', t.cupo, 'nombre', h.nombre, 'avatar', h.avatar,
                'jugadores', (select count(*) from public.cartas_asientos s where s.mesa = t.id)) as sala
         from public.cartas_mesas t
         join lateral (select nombre, avatar from public.cartas_asientos s where s.mesa = t.id and s.jugador is not null order by puesto limit 1) h on true
@@ -6627,9 +6630,9 @@ end $$;
 
 -- Sentarse: 'crear' (sala nueva), 'codigo' (entrar a una, de la lista o con su código), 'compu' (contra p_bots computadoras)
 create or replace function public.cartas_entrar(p_token text, p_modo text, p_codigo text default null, p_bots int default 1,
-  p_visibilidad text default 'codigo', p_cupo int default 4)
+  p_visibilidad text default 'codigo', p_cupo int default 4, p_nombre text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare yo uuid; dest uuid; c text; m public.cartas_mesas; k int;
+declare yo uuid; dest uuid; c text; m public.cartas_mesas; k int; titulo text;
 begin
   yo := privado.ajz_quien(p_token);
   if yo is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
@@ -6639,6 +6642,9 @@ begin
       return jsonb_build_object('ok', false, 'error', 'modo'); end if;
     if p_visibilidad = 'amigos' and privado.ajz_es_invitado(yo) then return jsonb_build_object('ok', false, 'error', 'solo_cuentas'); end if;
   end if;
+  -- nombre de la sala: sin saltos de línea ni espacios de más; vacío = «Sala de …»
+  titulo := nullif(btrim(regexp_replace(coalesce(p_nombre, ''), '[[:cntrl:][:space:]]+', ' ', 'g')), '');
+  if char_length(titulo) > 30 then return jsonb_build_object('ok', false, 'error', 'nombre'); end if;
   perform pg_advisory_xact_lock(hashtext('cartas'));
   perform privado.cart_limpiar();
   if p_modo = 'codigo' then
@@ -6657,8 +6663,8 @@ begin
       select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + floor(random() * 31)::int, 1), '') into c from generate_series(1, 6);
       exit when not exists (select 1 from public.cartas_mesas where codigo = c);
     end loop;
-    insert into public.cartas_mesas (codigo, visibilidad, cupo)
-      values (c, case when p_modo = 'crear' then p_visibilidad else 'codigo' end, case when p_modo = 'crear' then p_cupo else 4 end) returning id into dest;
+    insert into public.cartas_mesas (codigo, nombre, visibilidad, cupo)
+      values (c, case when p_modo = 'crear' then titulo end, case when p_modo = 'crear' then p_visibilidad else 'codigo' end, case when p_modo = 'crear' then p_cupo else 4 end) returning id into dest;
   end if;
   perform privado.cart_sentar(dest, yo);
   if p_modo = 'compu' then
@@ -6746,7 +6752,7 @@ end $$;
 revoke all on function privado.cart_baraja(), privado.cart_puede(text, text, text), privado.cart_sig(uuid, int, int), privado.cart_anotar(uuid, text, int, text, int),
   privado.cart_tomar(uuid, int, int), privado.cart_repartir(uuid), privado.cart_jugar(uuid, int, text, text, boolean), privado.cart_robar(uuid, int),
   privado.cart_pasar(uuid, int), privado.cart_sacar(uuid), privado.cart_latir(uuid), privado.cart_vista(uuid), privado.cart_sentar(uuid, uuid) from public, anon, authenticated;
-revoke all on function public.cartas_entrar(text, text, text, int, text, int), public.cartas_salas(text), public.cartas_ver(text), public.cartas_accion(text, text, text, text, boolean) from public, anon, authenticated;
-grant execute on function public.cartas_entrar(text, text, text, int, text, int), public.cartas_salas(text), public.cartas_ver(text), public.cartas_accion(text, text, text, text, boolean) to anon, authenticated;
+revoke all on function public.cartas_entrar(text, text, text, int, text, int, text), public.cartas_salas(text), public.cartas_ver(text), public.cartas_accion(text, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.cartas_entrar(text, text, text, int, text, int, text), public.cartas_salas(text), public.cartas_ver(text), public.cartas_accion(text, text, text, text, boolean) to anon, authenticated;
 
 notify pgrst, 'reload schema';

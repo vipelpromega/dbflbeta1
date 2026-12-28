@@ -84,15 +84,38 @@
 
     <main class="uc-main">
       <div class="uc-inicio" id="uc-inicio">
-        <section class="card" aria-labelledby="uc-t1">
+        <div class="uc-menu" id="uc-menu">
+          <button type="button" class="card uc-grande" id="uc-ir-crear">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span class="uc-grande-t">Crear</span>
+            <span class="uc-grande-d">Abre tu propia sala</span>
+          </button>
+          <button type="button" class="card uc-grande" id="uc-ir-buscar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <span class="uc-grande-t">Buscar</span>
+            <span class="uc-grande-d">Entra a una sala</span>
+          </button>
+        </div>
+
+        <section class="card uc-vista" id="uc-v-crear" hidden aria-labelledby="uc-t1">
+          <button type="button" class="btn secondary uc-atras">← Volver</button>
           <h2 class="card-t" id="uc-t1">Crear sala</h2>
-          <p class="nota">De 2 a 4 jugadores. Gana quien se queda sin cartas.</p>
           <div class="uc-fila">
-            <span class="uc-rot" id="uc-rot-vis">Quién puede entrar</span>
+            <label class="uc-rot" for="uc-nombre">Nombre de la sala</label>
+            <input id="uc-nombre" maxlength="30" autocomplete="off">
+          </div>
+          <div class="uc-fila">
+            <span class="uc-rot" id="uc-rot-vis">Tipo</span>
             <div class="uc-rivales" role="radiogroup" aria-labelledby="uc-rot-vis">
-              <label><input type="radio" name="uc-vis" value="todos" checked><span>Todos</span></label>
+              <label><input type="radio" name="uc-tipo" value="publica" checked><span>Público</span></label>
+              <label><input type="radio" name="uc-tipo" value="privada"><span>Privado</span></label>
+            </div>
+          </div>
+          <div class="uc-fila" id="uc-privado" hidden>
+            <span class="uc-rot" id="uc-rot-priv">Entran</span>
+            <div class="uc-rivales" role="radiogroup" aria-labelledby="uc-rot-priv">
+              <label><input type="radio" name="uc-vis" value="codigo" checked><span>Con código</span></label>
               <label><input type="radio" name="uc-vis" value="amigos"><span>Solo amigos</span></label>
-              <label><input type="radio" name="uc-vis" value="codigo"><span>Con código</span></label>
             </div>
           </div>
           <div class="uc-fila">
@@ -104,18 +127,8 @@
             </div>
           </div>
           <div class="uc-fila"><button class="btn" id="uc-crear" type="button">Crear sala</button></div>
-        </section>
-        <section class="card" aria-labelledby="uc-t5">
-          <h2 class="card-t" id="uc-t5">Salas abiertas</h2>
-          <p class="nota" id="uc-vacio">No hay salas abiertas ahora mismo. Crea una.</p>
-          <ul class="uc-gente uc-salas" id="uc-salas"></ul>
-          <form class="uc-fila" id="uc-unir">
-            <input id="uc-codigo" aria-label="Código de sala" placeholder="Código" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
-            <button class="btn secondary" type="submit">Unirme</button>
-          </form>
-        </section>
-        <section class="card" aria-labelledby="uc-t2">
-          <h2 class="card-t" id="uc-t2">Contra la computadora</h2>
+          <div class="uc-aparte">
+            <h3>Contra la computadora</h3>
           <div class="uc-fila">
             <span class="uc-rot" id="uc-rot">Rivales</span>
             <div class="uc-rivales" role="radiogroup" aria-labelledby="uc-rot">
@@ -124,7 +137,19 @@
               <label><input type="radio" name="uc-bots" value="3"><span>3</span></label>
             </div>
           </div>
-          <div class="uc-fila"><button class="btn" id="uc-compu" type="button">Jugar contra la computadora</button></div>
+          <div class="uc-fila"><button class="btn secondary" id="uc-compu" type="button">Jugar contra la computadora</button></div>
+          </div>
+        </section>
+
+        <section class="card uc-vista" id="uc-v-buscar" hidden aria-labelledby="uc-t5">
+          <button type="button" class="btn secondary uc-atras">← Volver</button>
+          <h2 class="card-t" id="uc-t5">Salas abiertas</h2>
+          <p class="nota" id="uc-vacio">No hay salas abiertas ahora mismo. Crea una.</p>
+          <ul class="uc-gente uc-salas" id="uc-salas"></ul>
+          <form class="uc-fila" id="uc-unir">
+            <input id="uc-codigo" aria-label="Código de sala" placeholder="Código" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <button class="btn secondary" type="submit">Unirme</button>
+          </form>
         </section>
       </div>
 
@@ -134,7 +159,7 @@
         <p class="nota" id="uc-sala-nota"></p>
         <div class="uc-fila" id="uc-vis-fila" hidden>
           <label class="uc-rot" for="uc-vis-sala">Quién puede entrar</label>
-          <select id="uc-vis-sala"><option value="todos">Todos</option><option value="amigos">Solo amigos</option><option value="codigo">Con código</option></select>
+          <select id="uc-vis-sala"><option value="todos">Público</option><option value="codigo">Privado con código</option><option value="amigos">Privado solo amigos</option></select>
         </div>
         <ul class="uc-gente" id="uc-gente"></ul>
         <div class="uc-fila">

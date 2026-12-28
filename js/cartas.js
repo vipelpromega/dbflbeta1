@@ -9,6 +9,7 @@
   var ERR = {
     codigo: "Ese código no existe o ya venció.", empezada: "Esa sala ya empezó.", llena: "Esa sala está llena.",
     solo_amigos: "Esa sala es solo para amigos de quien la creó.", vetado: "Te sacaron de esa sala.", solo_cuentas: "Las salas para amigos son solo para cuentas.",
+    nombre: "El nombre de la sala admite hasta 30 caracteres.",
     ilegal: "Esa carta no se puede echar ahora.", no_turno: "No es tu turno.", tarde: "Ya es tarde para eso.",
     no_puedes: "Ahora no se puede.", terminada: "La partida ya terminó.", ya_robaste: "Ya robaste en este turno.",
     limite: "Hay demasiados invitados ahora mismo. Inténtalo en unos minutos.", no_mesa: "Ya no estás en esa sala."
@@ -237,7 +238,7 @@
   }
 
   /* ---------- Lista de salas ---------- */
-  var VIS = { todos: "Todos", amigos: "Solo amigos", codigo: "Con código" }, firmaSalas = null;
+  var VIS = { todos: "Público", amigos: "Solo amigos", codigo: "Con código" }, firmaSalas = null;
   function cargarSalas() {
     return A.cartas("salas").then(function (r) {
       if (!r || !r.ok || M) return;
@@ -247,7 +248,7 @@
       var ul = $("uc-salas"); ul.replaceChildren();
       $("uc-vacio").hidden = r.salas.length > 0;
       r.salas.forEach(function (s) {
-        var li = el("li"), av = el("span", "uc-av"), datos = el("span", "uc-datos"), nombre = t("Sala de") + " " + s.nombre;
+        var li = el("li"), av = el("span", "uc-av"), datos = el("span", "uc-datos"), nombre = s.titulo || t("Sala de") + " " + s.nombre;
         A.avatarDe(av, { usuario: s.nombre, nombre: s.nombre, avatar: s.avatar });
         datos.append(el("strong", null, nombre), el("span", "uc-cuantas", s.jugadores + "/" + s.cupo + " · " + t(VIS[s.visibilidad])));
         var b = el("button", "btn secondary", t("Unirme")); b.type = "button"; b.setAttribute("aria-label", t("Unirme") + ": " + nombre);
@@ -258,6 +259,8 @@
   }
 
   function pintarSala(m) {
+    var host = m.jugadores.filter(function (j) { return !j.bot; })[0];
+    $("uc-t4").textContent = m.titulo || t("Sala de") + " " + (host ? host.nombre : "");
     $("uc-sala-cod").textContent = m.codigo;
     var nota = m.visibilidad === "todos" ? "Cualquiera puede entrar desde la lista de salas, o con el código." : m.visibilidad === "amigos" ? "Solo tus amigos la ven y pueden entrar." : "No sale en la lista: comparte el código o el enlace.";
     if (!m.anfitrion) nota = "Espera a que empiece.";
@@ -295,7 +298,25 @@
   });
 
   function elegido(n) { return document.querySelector('input[name="' + n + '"]:checked').value; }
-  $("uc-crear").addEventListener("click", function () { entrar("crear", { p_visibilidad: elegido("uc-vis"), p_cupo: +elegido("uc-cupo") }); });
+  $("uc-crear").addEventListener("click", function () {
+    entrar("crear", { p_nombre: $("uc-nombre").value.trim(), p_visibilidad: elegido("uc-tipo") === "publica" ? "todos" : elegido("uc-vis"), p_cupo: +elegido("uc-cupo") });
+  });
+  // al entrar, dos tarjetas: «Crear» y «Buscar»
+  function vista(v) {
+    $("uc-menu").hidden = !!v; $("uc-v-crear").hidden = v !== "crear"; $("uc-v-buscar").hidden = v !== "buscar";
+    err.textContent = "";
+    if (v === "buscar") { firmaSalas = null; cargarSalas(); }
+  }
+  $("uc-ir-crear").addEventListener("click", function () { vista("crear"); $("uc-nombre").focus(); });
+  $("uc-ir-buscar").addEventListener("click", function () { vista("buscar"); });
+  Array.prototype.forEach.call(document.querySelectorAll(".uc-atras"), function (b) {
+    b.addEventListener("click", function () { var de = $("uc-v-crear").hidden ? "uc-ir-buscar" : "uc-ir-crear"; vista(null); $(de).focus(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="uc-tipo"]'), function (r) {
+    r.addEventListener("change", function () { $("uc-privado").hidden = elegido("uc-tipo") !== "privada"; });
+  });
+  $("uc-nombre").addEventListener("keydown", function (ev) { if (ev.key === "Enter") $("uc-crear").click(); });
+  $("uc-nombre").placeholder = t("Sala de") + " " + ((A.usuario && A.usuario() || {}).nombre || t("Invitado"));
   $("uc-vis-sala").addEventListener("change", function () { accion("visibilidad", { p_carta: this.value }); });
   if (A.estado() !== "usuario") { var am = document.querySelector('input[name="uc-vis"][value="amigos"]'); am.disabled = true; am.parentNode.title = t("Las salas para amigos son solo para cuentas."); }
   $("uc-compu").addEventListener("click", function () { entrar("compu", { p_bots: +document.querySelector('input[name="uc-bots"]:checked').value }); });
@@ -326,7 +347,7 @@
   function leerEnlace() {
     var s = location.hash.match(/^#mesa=([A-Za-z0-9]{6})$/);
     if (!s || M) return;
-    $("uc-codigo").value = s[1].toUpperCase(); err.textContent = t("Te invitaron a una partida. Toca «Unirme».");
+    vista("buscar"); $("uc-codigo").value = s[1].toUpperCase(); err.textContent = t("Te invitaron a una partida. Toca «Unirme».");
   }
   window.addEventListener("hashchange", leerEnlace);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && M && !ocupado) pedir(A.cartas("ver")).then(programar, programar); });
