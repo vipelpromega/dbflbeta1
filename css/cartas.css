@@ -4,7 +4,6 @@ body.pagina-cartas { --content-w: 1100px; }
 .uc-volver { color: inherit; text-decoration: none; }
 .uc-main [hidden] { display: none !important; }
 .uc-inicio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start; }
-.uc-reglas ul { margin: 0; padding-left: 18px; line-height: 1.6; }
 .uc-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .uc-fila input[type="text"], #uc-codigo { font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 140px; text-transform: uppercase; }
 .uc-rivales { display: flex; flex-wrap: wrap; gap: 6px; }
