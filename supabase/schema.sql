@@ -5651,11 +5651,18 @@ update public.ajedrez_partidas set legales = privado.ajz_legales(fen) where esta
 -- Invitados: juegan en línea como «Invitado#N», con una llave que solo vale para el ajedrez (no son cuentas)
 create table if not exists public.ajedrez_invitados (
   id         uuid primary key default gen_random_uuid(),
-  numero     bigserial unique,
+  numero     int not null,
   token_hash text not null unique,
   creado     timestamptz not null default now(),
-  visto      timestamptz not null default now()
+  visto      timestamptz not null default now(),
+  activo     boolean not null default true
 );
+-- número al azar de 1 a 999, único entre los invitados presentes (antes era correlativo)
+alter table public.ajedrez_invitados add column if not exists activo boolean not null default true;
+alter table public.ajedrez_invitados drop constraint if exists ajedrez_invitados_numero_key;
+alter table public.ajedrez_invitados alter column numero drop default;
+drop sequence if exists public.ajedrez_invitados_numero_seq;
+create unique index if not exists ajedrez_invitados_numero_activo on public.ajedrez_invitados (numero) where activo;
 alter table public.ajedrez_invitados enable row level security;
 revoke all on public.ajedrez_invitados from anon, authenticated;
 -- un jugador puede ser una cuenta o un invitado: la limpieza al borrarlo la hace un disparador
@@ -5680,7 +5687,7 @@ begin
   if p_token is null or p_token = '' then return null; end if;
   v := privado.usuario_de_token(p_token);
   if v.id is not null then return v.id; end if;
-  update public.ajedrez_invitados set visto = now() where token_hash = privado.hash_texto(p_token) returning id into r;
+  update public.ajedrez_invitados set visto = now() where token_hash = privado.hash_texto(p_token) and activo returning id into r;
   return r;
 end $$;
 create or replace function privado.ajz_es_invitado(p_id uuid) returns boolean language sql stable security definer set search_path = '' as $$
@@ -5782,13 +5789,32 @@ begin
   update public.ajedrez_partidas set delta_b = d, delta_n = -d where id = p_id;
 end $$;
 
+-- Invitados que cerraron la página (sin señales en 5 minutos, o en 1 si avisaron al salir):
+-- pierden por abandono lo que tuvieran en curso y su número queda libre.
+-- La fila se conserva mientras haya partidas suyas, para que el rival las vea en su historial.
+create or replace function privado.ajz_liberar_invitados()
+returns void language plpgsql security definer set search_path = '' as $$
+declare g uuid; x record;
+begin
+  for g in select id from public.ajedrez_invitados where activo and visto < now() - interval '5 minutes' for update skip locked loop
+    for x in select id, blancas from public.ajedrez_partidas where estado = 'en_curso' and g in (blancas, negras) loop
+      perform privado.ajedrez_fin(x.id, case when x.blancas = g then '0-1' else '1-0' end, 'abandono');
+    end loop;
+    delete from public.ajedrez_cola where usuario_id = g;
+    update public.ajedrez_invitados set activo = false where id = g;
+  end loop;
+  delete from public.ajedrez_invitados i where not i.activo
+    and not exists (select 1 from public.ajedrez_partidas p where i.id in (p.blancas, p.negras));
+end $$;
+revoke all on function privado.ajz_liberar_invitados() from public, anon, authenticated;
+
 -- Limpieza: búsquedas sin latido, partidas sin tiempo o sin actividad, retos viejos, chats y partidas antiguas
 create or replace function privado.ajedrez_limpiar()
 returns void language plpgsql security definer set search_path = '' as $$
 declare x public.ajedrez_partidas;
 begin
   delete from public.ajedrez_cola where visto < now() - interval '40 seconds';
-  delete from public.ajedrez_invitados where visto < now() - interval '90 days';
+  perform privado.ajz_liberar_invitados();
   for x in select * from public.ajedrez_partidas where estado = 'en_curso' and modo <> 'sin' for update skip locked loop
     if privado.ajz_restante(x, split_part(x.fen, ' ', 2)) = 0 then
       perform privado.ajedrez_fin(x.id, case when split_part(x.fen, ' ', 2) = 'w' then '0-1' else '1-0' end, 'tiempo');
@@ -5900,25 +5926,41 @@ begin
   return r;
 end $$;
 
--- Llave de invitado: si ya tiene una válida se mantiene su número; si no, se crea «Invitado#N»
+-- Llave de invitado: si la suya sigue activa conserva el número; si no, recibe uno al azar (1 a 999) que nadie tenga
 create or replace function public.ajedrez_invitado(p_token text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare i public.ajedrez_invitados; t text;
+declare i public.ajedrez_invitados; t text; n int;
 begin
   if coalesce(p_token, '') <> '' then
-    update public.ajedrez_invitados set visto = now() where token_hash = privado.hash_texto(p_token) returning * into i;
+    update public.ajedrez_invitados set visto = now() where token_hash = privado.hash_texto(p_token) and activo returning * into i;
     if found then return jsonb_build_object('ok', true, 'token', p_token, 'id', i.id, 'nombre', 'Invitado#' || i.numero); end if;
   end if;
   perform pg_advisory_xact_lock(hashtext('ajedrez_invitado'));
+  perform privado.ajz_liberar_invitados();
   if (select count(*) from public.ajedrez_invitados where creado > now() - interval '10 minutes') >= 200 then
     return jsonb_build_object('ok', false, 'error', 'limite');
   end if;
+  select s into n from generate_series(1, 999) s
+   where not exists (select 1 from public.ajedrez_invitados a where a.activo and a.numero = s) order by random() limit 1;
+  if n is null then return jsonb_build_object('ok', false, 'error', 'limite'); end if;
   t := 'inv_' || replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
-  insert into public.ajedrez_invitados (token_hash) values (privado.hash_texto(t)) returning * into i;
+  insert into public.ajedrez_invitados (numero, token_hash) values (n, privado.hash_texto(t)) returning * into i;
   return jsonb_build_object('ok', true, 'token', t, 'id', i.id, 'nombre', 'Invitado#' || i.numero);
 end $$;
-revoke all on function public.ajedrez_invitado(text) from public, anon, authenticated;
-grant execute on function public.ajedrez_invitado(text) to anon, authenticated;
+
+-- Señal de que el invitado sigue en la página; p_sale avisa que la está dejando (quedan 60 s por si solo recarga o navega)
+create or replace function public.ajedrez_latido(p_token text, p_sale boolean default false)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare g uuid;
+begin
+  update public.ajedrez_invitados set visto = case when p_sale then now() - interval '4 minutes' else now() end
+   where token_hash = privado.hash_texto(coalesce(p_token, '')) and activo returning id into g;
+  if g is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_sale then delete from public.ajedrez_cola where usuario_id = g; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.ajedrez_invitado(text), public.ajedrez_latido(text, boolean) from public, anon, authenticated;
+grant execute on function public.ajedrez_invitado(text), public.ajedrez_latido(text, boolean) to anon, authenticated;
 
 -- Cancelar la búsqueda
 create or replace function public.ajedrez_cancelar(p_token text)

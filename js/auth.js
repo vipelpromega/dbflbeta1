@@ -583,11 +583,24 @@
     return rpc(nombre, args, opciones).then(function (r) { if (r.ok) return r; r.error = r.error || "error"; return r; });
   }
   var K_AJZ_INV = "ajz-invitado", llaveInvitado = null;
-  function leerLlave() { try { return localStorage.getItem(K_AJZ_INV) || llaveInvitado; } catch (e) { return llaveInvitado; } }
+  // La llave vive en la pestaña (sessionStorage): sobrevive a recargar y navegar, y se borra al cerrarla
+  function leerLlave() { try { return sessionStorage.getItem(K_AJZ_INV) || llaveInvitado; } catch (e) { return llaveInvitado; } }
   function ponerLlave(v) {
     llaveInvitado = v;
-    try { if (v) localStorage.setItem(K_AJZ_INV, v); else localStorage.removeItem(K_AJZ_INV); } catch (e) { /* sin almacenamiento: dura lo que la página */ }
+    try { if (v) sessionStorage.setItem(K_AJZ_INV, v); else sessionStorage.removeItem(K_AJZ_INV); } catch (e) { /* sin almacenamiento: dura lo que la página */ }
   }
+  // mientras la página siga abierta se avisa al servidor; al cerrarla, el número queda libre
+  function latido(sale) {
+    var llave = leerLlave();
+    if (!llave || leerSesion()) return;
+    rpc("ajedrez_latido", { p_token: llave, p_sale: !!sale }, { keepalive: !!sale }).then(function (r) {
+      if (r && r.error === "sesion" && leerLlave() === llave) ponerLlave(null);
+    });
+  }
+  try { localStorage.removeItem(K_AJZ_INV); } catch (e) { /* llave de la versión anterior */ }
+  setInterval(latido, 30000);
+  window.addEventListener("pagehide", function () { latido(true); });
+  window.addEventListener("pageshow", function () { latido(); });
   function ajedrez(accion, args) {
     var s = leerSesion(), a = {};
     Object.keys(args || {}).forEach(function (k) { a[k] = args[k]; });

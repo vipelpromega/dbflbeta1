@@ -12,6 +12,7 @@
     modo: "Elige un modo de reloj válido.", amigo: "Solo puedes retar a tus amigos.", ocupado: "Uno de los dos ya está en una partida.",
     ya_retado: "Ya enviaste ese reto. Espera la respuesta.", no_existe: "Eso ya no está disponible.", no_turno: "No es tu turno.",
     ilegal: "Esa jugada no está permitida.", terminada: "La partida ya terminó.", no_jugador: "No juegas en esta partida.",
+    limite: "Hay demasiados invitados ahora mismo. Inténtalo en unos minutos.",
     motor: "La computadora no pudo arrancar en este navegador.",
     rapido: "Espera un segundo antes de enviar otro mensaje.", texto: "Escribe un mensaje de hasta 120 caracteres.", oferta: "Ya no hay una oferta de tablas."
   };
