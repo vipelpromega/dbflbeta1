@@ -57,7 +57,25 @@ span.uc-color { padding: 6px 14px; border-radius: 99px; background: var(--c); co
 .uc-mano .uc-puede { transform: translateY(-8px); transition: transform .15s ease; }
 .uc-mano .uc-puede:hover, .uc-mano .uc-puede:focus-visible { transform: translateY(-16px); }
 .uc-error { text-align: center; }
-@media (prefers-reduced-motion: reduce) { .uc-mano .uc-puede { transition: none; } }
+#uc-cima { display: grid; }
+#uc-cima > * { grid-area: 1 / 1; }
+/* efectos */
+.uc-vuela { position: fixed !important; margin: 0; z-index: 60; pointer-events: none; opacity: 1 !important; outline: none !important; transform-origin: center; }
+.uc-sin-rotulo::after { content: none; }
+.uc-destello { position: fixed; left: 50%; top: 42%; z-index: 70; pointer-events: none; white-space: nowrap; font-size: clamp(34px, 9vw, 76px); font-weight: 900; padding: 6px 28px; border-radius: 20px; border: 5px solid #fff; background: var(--c, #2b2f3a); color: var(--ct, #fff); box-shadow: 0 10px 40px rgba(0, 0, 0, .35); transform: translate(-50%, -50%); }
+.uc-destello.uc-r, .uc-confeti.uc-r { --c: #c62f3b; --ct: #fff; }
+.uc-confeti { position: fixed; top: 0; width: 9px; height: 15px; border-radius: 2px; background: var(--c); z-index: 65; pointer-events: none; }
+.uc-toca { animation: uc-toca 1.6s ease-in-out infinite; }
+@keyframes uc-toca { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent); } }
+.uc-color { transition: background-color .3s ease, color .3s ease; }
+.uc-colores:not([hidden]) .uc-elige { animation: uc-entra .22s ease-out backwards; }
+.uc-elige:nth-child(2) { animation-delay: .04s !important; }
+.uc-elige:nth-child(3) { animation-delay: .08s !important; }
+.uc-elige:nth-child(4) { animation-delay: .12s !important; }
+@keyframes uc-entra { from { opacity: 0; transform: translateY(10px) scale(.85); } }
+:root[data-movimiento="reducido"] .uc-toca, :root[data-movimiento="reducido"] .uc-elige { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .uc-toca, .uc-colores:not([hidden]) .uc-elige { animation: none; } .uc-mano .uc-puede { transition: none; } }
 @media (max-width: 600px) {
   .uc-carta { width: 60px; height: 92px; border-width: 3px; }
   .uc-carta .uc-val { font-size: 28px; }
