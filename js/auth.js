@@ -627,6 +627,24 @@
   setInterval(latido, 30000);
   window.addEventListener("pagehide", function () { latido(true); });
   window.addEventListener("pageshow", function () { latido(); });
+  // «Última carta»: con la sesión de la cuenta o, sin cuenta, con la misma llave de invitado del ajedrez
+  function cartas(accion, args) {
+    var s = leerSesion(), a = {};
+    Object.keys(args || {}).forEach(function (k) { a[k] = args[k]; });
+    function llamar(token) { a.p_token = token; return rpc("cartas_" + accion, a); }
+    if (s) return conSesion("cartas_" + accion, a);
+    var llave = leerLlave();
+    if (!llave && accion !== "entrar") return Promise.resolve(accion === "ver" ? { ok: true, mesa: null } : { ok: false, error: "sesion" });
+    function nueva() {
+      return rpc("ajedrez_invitado", { p_token: leerLlave() }).then(function (r) { if (r && r.ok) { ponerLlave(r.token); return llamar(r.token); } return r; });
+    }
+    if (!llave) return nueva();
+    return llamar(llave).then(function (r) {
+      if (!r || r.ok || r.error !== "sesion") return r;
+      ponerLlave(null);
+      return accion === "entrar" ? nueva() : accion === "ver" ? { ok: true, mesa: null } : r;
+    });
+  }
   function ajedrez(accion, args) {
     var s = leerSesion(), a = {};
     Object.keys(args || {}).forEach(function (k) { a[k] = args[k]; });
@@ -1058,7 +1076,7 @@
     listaUsuarios: listaUsuarios,
     // Ajedrez: buscar partida (emparejamiento) y partidas en vivo
     // Ajedrez: con cuenta, todo; los invitados juegan en línea con una llave propia («Invitado#N»)
-    ajedrez: ajedrez,
+    ajedrez: ajedrez, cartas: cartas,
     sonar: sonarAviso, sonidosActivos: sonidosActivos, ponerSonidos: ponerSonidos,
     ajedrezResumen: function (usuario) { return rpc("ajedrez_resumen", { p_usuario: usuario }); },
     estadosUsuarios: estadosUsuarios,

@@ -317,3 +317,6 @@ Una partida sin reloj sin movimientos durante 30 minutos se cierra sin puntos. T
 
 ## Sonidos de aviso
 Suenan con notificaciones y mensajes nuevos, al encontrar rival de ajedrez y cuando te toca jugar estando en otra pestaña. Se apagan en Configuración → «Sonidos de aviso» (los sonidos del tablero no cambian). El navegador solo permite sonar después de que hayas tocado la página, y no suenan si está cerrada.
+
+## Última carta
+Juego de cartas en 2D (`cartas.html`, `js/cartas.js`, `css/cartas.css`) en Aplicaciones, para cuentas e invitados: de 2 a 4 jugadores, buscar mesa, mesa privada con código o enlace, o contra la computadora. El servidor reparte y valida (cada persona solo recibe su mano). 45 segundos por turno; quien pasa 90 segundos sin señales es reemplazado por la computadora. No tiene puntos, chat ni historial todavía. Nombre y diseño de cartas propios. Requiere **volver a ejecutar `supabase/schema.sql`**.
