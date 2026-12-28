@@ -108,6 +108,25 @@
               <button class="btn secondary" id="ajz-cancelar" type="button" hidden>Cancelar</button>
               <button class="btn" id="ajz-volver-partida" type="button" hidden>Volver a mi partida</button>
             </div>
+            <div class="ajz-retar">
+              <h3>Jugar con un código</h3>
+              <div class="ajz-retar-fila">
+                <button class="btn secondary" id="ajz-sala-crear" type="button">Crear código</button>
+              </div>
+              <div id="ajz-sala" hidden>
+                <p class="ajz-codigo" id="ajz-sala-codigo"></p>
+                <p class="nota" id="ajz-sala-nota"></p>
+                <div class="ajz-retar-fila">
+                  <button class="btn secondary" id="ajz-sala-copiar" type="button">Copiar enlace</button>
+                  <button class="btn secondary" id="ajz-sala-cancelar" type="button">Cancelar código</button>
+                </div>
+              </div>
+              <form class="ajz-retar-fila ajz-unir" id="ajz-unir">
+                <input id="ajz-unir-codigo" aria-label="Código de partida" placeholder="Código" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                <button class="btn secondary" id="ajz-unir-btn" type="submit">Unirme</button>
+              </form>
+              <p class="nota" id="ajz-sala-msg" role="status"></p>
+            </div>
             <div class="ajz-retar" id="ajz-retar" hidden>
               <h3>Retar a un amigo</h3>
               <div class="ajz-retar-fila">

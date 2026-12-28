@@ -607,13 +607,14 @@
     function llamar(token) { a.p_token = token; return rpc("ajedrez_" + accion, a); }
     if (accion === "en_vivo" || accion === "ranking") return llamar(s ? s.token : null);
     if (s) return accion === "ver" ? llamar(s.token) : conSesion("ajedrez_" + accion, a);
-    if (["ver", "buscar", "estado", "cancelar", "mover", "accion"].indexOf(accion) < 0) return Promise.resolve({ ok: false, error: "sesion" });
+    if (["ver", "buscar", "estado", "cancelar", "mover", "accion", "sala_crear", "sala_unir", "sala_cancelar"].indexOf(accion) < 0) return Promise.resolve({ ok: false, error: "sesion" });
     var llave = leerLlave();
     // mirar, consultar o cancelar no crea un invitado: solo buscar partida
     if (!llave && accion === "ver") return llamar(null);
     if (!llave && accion === "estado") return Promise.resolve({ ok: true, estado: "nada" });
-    if (!llave && accion === "cancelar") return Promise.resolve({ ok: true });
-    if (!llave && accion !== "buscar") return Promise.resolve({ ok: false, error: "sesion" });
+    if (!llave && (accion === "cancelar" || accion === "sala_cancelar")) return Promise.resolve({ ok: true });
+    var crea = accion === "buscar" || accion === "sala_crear" || accion === "sala_unir";
+    if (!llave && !crea) return Promise.resolve({ ok: false, error: "sesion" });
     function nueva() {
       return rpc("ajedrez_invitado", { p_token: leerLlave() }).then(function (r) { if (r && r.ok) ponerLlave(r.token); return r; });
     }
@@ -623,7 +624,7 @@
       ponerLlave(null);
       if (accion === "ver") return llamar(null);
       if (accion === "estado") return { ok: true, estado: "nada" };
-      return accion === "buscar" ? nueva().then(function (x) { return x && x.ok ? llamar(x.token) : x; }) : r;
+      return crea ? nueva().then(function (x) { return x && x.ok ? llamar(x.token) : x; }) : r;
     });
   }
   // Los enlaces se escriben con o sin «https://»; el servidor solo acepta https de YouTube / Spotify / Roblox

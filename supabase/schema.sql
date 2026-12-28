@@ -5669,9 +5669,19 @@ revoke all on public.ajedrez_invitados from anon, authenticated;
 alter table public.ajedrez_cola drop constraint if exists ajedrez_cola_usuario_id_fkey;
 alter table public.ajedrez_partidas drop constraint if exists ajedrez_partidas_blancas_fkey;
 alter table public.ajedrez_partidas drop constraint if exists ajedrez_partidas_negras_fkey;
+-- Partidas privadas: quien la crea comparte un código y la otra persona entra con él (vale 10 minutos)
+create table if not exists public.ajedrez_salas (
+  codigo text primary key,
+  de     uuid not null unique,
+  modo   text not null,
+  creada timestamptz not null default now()
+);
+alter table public.ajedrez_salas enable row level security;
+revoke all on public.ajedrez_salas from anon, authenticated;
 create or replace function privado.ajz_borrar_jugador() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   delete from public.ajedrez_cola where usuario_id = old.id;
+  delete from public.ajedrez_salas where de = old.id;
   delete from public.ajedrez_partidas where old.id in (blancas, negras);
   return old;
 end $$;
@@ -5801,6 +5811,7 @@ begin
       perform privado.ajedrez_fin(x.id, case when x.blancas = g then '0-1' else '1-0' end, 'abandono');
     end loop;
     delete from public.ajedrez_cola where usuario_id = g;
+    delete from public.ajedrez_salas where de = g;
     update public.ajedrez_invitados set activo = false where id = g;
   end loop;
   delete from public.ajedrez_invitados i where not i.activo
@@ -5814,6 +5825,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 declare x public.ajedrez_partidas;
 begin
   delete from public.ajedrez_cola where visto < now() - interval '40 seconds';
+  delete from public.ajedrez_salas where creada < now() - interval '10 minutes';
   perform privado.ajz_liberar_invitados();
   for x in select * from public.ajedrez_partidas where estado = 'en_curso' and modo <> 'sin' for update skip locked loop
     if privado.ajz_restante(x, split_part(x.fen, ' ', 2)) = 0 then
@@ -5838,6 +5850,7 @@ begin
   values (b, n, p_modo, case when p_modo like '%+%' then split_part(p_modo, '+', 2)::int * 1000 else 0 end, base, base, privado.ajz_legales('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'), now(), now(), now() + interval '7 seconds')
   returning * into par;
   delete from public.ajedrez_cola where usuario_id in (p_a, p_b);
+  delete from public.ajedrez_salas where de in (p_a, p_b);
   return par;
 end $$;
 
@@ -5923,6 +5936,7 @@ begin
           'para', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'usuario', u.usuario)) order by t.creado)
         from public.ajedrez_retos t join public.usuarios u on u.id = t.para where t.de = yo and t.estado = 'pendiente'), '[]'::jsonb));
   if est = 'partida' then r := r || jsonb_build_object('partida', privado.ajedrez_vista(par, yo, true, false)); end if;
+  r := r || jsonb_build_object('sala', (select jsonb_build_object('codigo', s.codigo, 'modo', s.modo) from public.ajedrez_salas s where s.de = yo));
   return r;
 end $$;
 
@@ -5961,6 +5975,56 @@ begin
 end $$;
 revoke all on function public.ajedrez_invitado(text), public.ajedrez_latido(text, boolean) from public, anon, authenticated;
 grant execute on function public.ajedrez_invitado(text), public.ajedrez_latido(text, boolean) to anon, authenticated;
+
+-- Crear una partida privada (reemplaza el código anterior de esa persona)
+create or replace function public.ajedrez_sala_crear(p_token text, p_modo text default 'sin')
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare yo uuid; c text;
+begin
+  yo := privado.ajz_quien(p_token);
+  if yo is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_modo is null or p_modo not in ('sin', '3+0', '5+0', '10+0', '3+2', '5+3', '10+5') then return jsonb_build_object('ok', false, 'error', 'modo'); end if;
+  perform pg_advisory_xact_lock(hashtext('ajedrez_cola'));
+  perform privado.ajedrez_limpiar();
+  if privado.ajz_en_partida(yo) then return jsonb_build_object('ok', false, 'error', 'ocupado'); end if;
+  delete from public.ajedrez_salas where de = yo;
+  delete from public.ajedrez_cola where usuario_id = yo;
+  loop
+    -- sin letras ni cifras que se confundan (0/O, 1/I/L)
+    select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + floor(random() * 31)::int, 1), '') into c from generate_series(1, 6);
+    exit when not exists (select 1 from public.ajedrez_salas where codigo = c);
+  end loop;
+  insert into public.ajedrez_salas (codigo, de, modo) values (c, yo, p_modo);
+  return jsonb_build_object('ok', true, 'codigo', c, 'modo', p_modo);
+end $$;
+
+create or replace function public.ajedrez_sala_unir(p_token text, p_codigo text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare yo uuid; s public.ajedrez_salas; par public.ajedrez_partidas;
+begin
+  yo := privado.ajz_quien(p_token);
+  if yo is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  perform pg_advisory_xact_lock(hashtext('ajedrez_cola'));
+  perform privado.ajedrez_limpiar();
+  select * into s from public.ajedrez_salas where codigo = upper(btrim(coalesce(p_codigo, '')));
+  if not found then return jsonb_build_object('ok', false, 'error', 'codigo'); end if;
+  if s.de = yo then return jsonb_build_object('ok', false, 'error', 'propio'); end if;
+  if privado.ajz_en_partida(yo) or privado.ajz_en_partida(s.de) then return jsonb_build_object('ok', false, 'error', 'ocupado'); end if;
+  par := privado.ajz_crear(s.de, yo, s.modo);
+  return jsonb_build_object('ok', true, 'partida', privado.ajedrez_vista(par, yo, not privado.ajz_es_invitado(yo), true));
+end $$;
+
+create or replace function public.ajedrez_sala_cancelar(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare yo uuid;
+begin
+  yo := privado.ajz_quien(p_token);
+  if yo is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  delete from public.ajedrez_salas where de = yo;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.ajedrez_sala_crear(text, text), public.ajedrez_sala_unir(text, text), public.ajedrez_sala_cancelar(text) from public, anon, authenticated;
+grant execute on function public.ajedrez_sala_crear(text, text), public.ajedrez_sala_unir(text, text), public.ajedrez_sala_cancelar(text) to anon, authenticated;
 
 -- Cancelar la búsqueda
 create or replace function public.ajedrez_cancelar(p_token text)

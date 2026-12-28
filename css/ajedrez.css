@@ -26,6 +26,9 @@ body.pagina-ajedrez { --content-w: 1800px; --ajz-linea: var(--border, rgba(128, 
 .ajz-retar h3 { font-size: 15px; margin: 14px 0 8px; }
 .ajz-retar-fila { display: flex; gap: 8px; flex-wrap: wrap; }
 .ajz-retar select, .ajz-escribir input { font: inherit; color: inherit; background: transparent; border: 1px solid var(--ajz-linea); border-radius: 8px; padding: 8px 10px; min-width: 0; flex: 1 1 180px; }
+.ajz-retar input { font: inherit; color: inherit; background: transparent; border: 1px solid var(--ajz-linea); border-radius: 8px; padding: 8px 10px; min-width: 0; flex: 0 1 160px; text-transform: uppercase; }
+.ajz-unir { margin-top: 10px; }
+.ajz-codigo { font-size: 30px; font-weight: 700; letter-spacing: 6px; margin: 12px 0 2px; user-select: all; }
 .ajz-retar select option { color: #111; background: #fff; }
 .ajz-retos { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .ajz-retos li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--ajz-linea); border-radius: 10px; }

@@ -13,6 +13,7 @@
     ya_retado: "Ya enviaste ese reto. Espera la respuesta.", no_existe: "Eso ya no está disponible.", no_turno: "No es tu turno.",
     ilegal: "Esa jugada no está permitida.", terminada: "La partida ya terminó.", no_jugador: "No juegas en esta partida.",
     limite: "Hay demasiados invitados ahora mismo. Inténtalo en unos minutos.",
+    codigo: "Ese código no existe o ya venció.", propio: "Ese código es tuyo: compártelo con la otra persona.",
     motor: "La computadora no pudo arrancar en este navegador.",
     rapido: "Espera un segundo antes de enviar otro mensaje.", texto: "Escribe un mensaje de hasta 120 caracteres.", oferta: "Ya no hay una oferta de tablas."
   };
@@ -170,7 +171,8 @@
   }
   function aplicarEstado(r) {
     if (!r || !r.ok) { if (r) err.textContent = textoError(r); return; }
-    var antes = estado, esperaba = antes === "buscando" || enviadosAntes > 0;
+    var antes = estado, esperaba = antes === "buscando" || enviadosAntes > 0 || !!sala;
+    pintarSala(r.sala || null);
     estado = r.estado || "nada";
     miPartida = estado === "partida" ? r.partida.id : null;
     enviadosAntes = (r.enviados || []).length;
@@ -179,6 +181,53 @@
     if (estado === "partida" && esperaba && !partidaId) entrar(miPartida);
   }
   var enviadosAntes = 0;
+
+  /* ---------- Partida privada con código ---------- */
+  var sala = null, msgSala = $("ajz-sala-msg");
+  function enlaceSala(c) { return location.origin + location.pathname + "#sala=" + c; }
+  function pintarSala(s) {
+    sala = s;
+    $("ajz-sala").hidden = !s; $("ajz-sala-crear").hidden = !!s;
+    if (!s) return;
+    $("ajz-sala-codigo").textContent = s.codigo;
+    $("ajz-sala-nota").textContent = modoTexto(s.modo) + " · " + t("Compártelo y deja esta página abierta. Vale 10 minutos.");
+  }
+  $("ajz-sala-crear").addEventListener("click", function () {
+    msgSala.textContent = "";
+    if (estado === "buscando") cancelarBusqueda();
+    A.ajedrez("sala_crear", { p_modo: modoElegido() }).then(function (r) {
+      if (!r || !r.ok) { msgSala.textContent = textoError(r); return; }
+      pintarSala(r);
+    });
+  });
+  $("ajz-sala-cancelar").addEventListener("click", function () {
+    msgSala.textContent = ""; pintarSala(null); A.ajedrez("sala_cancelar").then(consultar);
+  });
+  $("ajz-sala-copiar").addEventListener("click", function () {
+    var enlace = enlaceSala(sala.codigo);
+    function aMano() { msgSala.textContent = t("Copia este enlace:") + " " + enlace; }
+    if (!navigator.clipboard) return aMano();
+    navigator.clipboard.writeText(enlace).then(function () { msgSala.textContent = t("Enlace copiado."); }, aMano);
+  });
+  $("ajz-unir").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var c = $("ajz-unir-codigo").value.trim().toUpperCase(), b = $("ajz-unir-btn"); if (!c || b.disabled) return;
+    if (estado === "buscando") cancelarBusqueda();
+    b.disabled = true; msgSala.textContent = "";
+    A.ajedrez("sala_unir", { p_codigo: c }).then(function (r) {
+      b.disabled = false;
+      if (!r || !r.ok) { msgSala.textContent = textoError(r); return; }
+      $("ajz-unir-codigo").value = ""; pintarSala(null); entrar(r.partida.id);
+    }, function () { b.disabled = false; });
+  });
+  // quien abre el enlace solo tiene que tocar «Unirme»
+  function leerEnlace() {
+    var s = location.hash.match(/^#sala=([A-Za-z0-9]{6})$/);
+    if (!s) return;
+    $("ajz-unir-codigo").value = s[1].toUpperCase(); msgSala.textContent = t("Te invitaron a una partida. Toca «Unirme».");
+    $("ajz-unir-btn").focus();
+  }
+  window.addEventListener("hashchange", leerEnlace);
   function consultar() { return A.ajedrez("estado").then(aplicarEstado); }
 
   btn.addEventListener("click", function () {
@@ -934,6 +983,7 @@
   pintarBoton();
   var m = location.hash.match(/^#partida=([0-9a-f-]{36})$/i);
   pintarCompu();
+  leerEnlace();
   if (m) abrir(m[1]);
   else if (location.hash === "#compu" && guardada()) jugarCompu(guardada());
   else { cargarVivo(); cargarTabla(); cargarAmigos(); consultar(); cicloInicio(); }
