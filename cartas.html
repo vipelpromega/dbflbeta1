@@ -112,19 +112,12 @@
             </div>
           </div>
           <div class="uc-fila" id="uc-privado" hidden>
-            <span class="uc-rot" id="uc-rot-priv">Entran</span>
-            <div class="uc-rivales" role="radiogroup" aria-labelledby="uc-rot-priv">
-              <label><input type="radio" name="uc-vis" value="codigo" checked><span>Con código</span></label>
-              <label><input type="radio" name="uc-vis" value="amigos"><span>Solo amigos</span></label>
-            </div>
+            <label class="uc-rot" for="uc-clave">Contraseña</label>
+            <input id="uc-clave" type="password" minlength="4" maxlength="30" autocomplete="new-password" placeholder="De 4 a 30 caracteres">
           </div>
           <div class="uc-fila">
-            <span class="uc-rot" id="uc-rot-cupo">Jugadores</span>
-            <div class="uc-rivales" role="radiogroup" aria-labelledby="uc-rot-cupo">
-              <label><input type="radio" name="uc-cupo" value="2"><span>2</span></label>
-              <label><input type="radio" name="uc-cupo" value="3"><span>3</span></label>
-              <label><input type="radio" name="uc-cupo" value="4" checked><span>4</span></label>
-            </div>
+            <label class="uc-rot" for="uc-cupo">Jugadores</label>
+            <select id="uc-cupo"><option value="2">2 jugadores</option><option value="3">3 jugadores</option><option value="4" selected>4 jugadores</option></select>
           </div>
           <div class="uc-fila"><button class="btn" id="uc-crear" type="button">Crear sala</button></div>
         </section>
@@ -134,6 +127,12 @@
           <h2 class="card-t" id="uc-t5">Salas abiertas</h2>
           <p class="nota" id="uc-vacio">No hay salas abiertas ahora mismo. Crea una.</p>
           <ul class="uc-gente uc-salas" id="uc-salas"></ul>
+          <form class="uc-fila" id="uc-pass" hidden>
+            <label class="uc-rot" for="uc-pass-clave" id="uc-pass-rot">Contraseña</label>
+            <input id="uc-pass-clave" type="password" maxlength="30" autocomplete="off">
+            <button class="btn" type="submit">Entrar</button>
+            <button class="btn secondary" type="button" id="uc-pass-no">Cancelar</button>
+          </form>
           <form class="uc-fila" id="uc-unir">
             <input id="uc-codigo" aria-label="Código de sala" placeholder="Código" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn secondary" type="submit">Unirme</button>
@@ -145,10 +144,6 @@
         <h2 class="card-t" id="uc-t4">Sala</h2>
         <p class="uc-cod" id="uc-sala-cod"></p>
         <p class="nota" id="uc-sala-nota"></p>
-        <div class="uc-fila" id="uc-vis-fila" hidden>
-          <label class="uc-rot" for="uc-vis-sala">Quién puede entrar</label>
-          <select id="uc-vis-sala"><option value="todos">Público</option><option value="codigo">Privado con código</option><option value="amigos">Privado solo amigos</option></select>
-        </div>
         <ul class="uc-gente" id="uc-gente"></ul>
         <div class="uc-fila">
           <button class="btn" id="uc-empezar" type="button">Empezar</button>
