@@ -11,7 +11,7 @@ body.pagina-cartas { --content-w: 1100px; }
 .uc-grande-d { color: var(--muted); }
 .uc-vista { width: 100%; box-sizing: border-box; margin: 0; }
 .uc-atras { margin-bottom: 14px; }
-#uc-nombre, #uc-clave, #uc-pass-clave { font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; flex: 1 1 200px; min-width: 0; }
+.uc-fila .f-box { flex: 1 1 200px; min-width: 0; }
 /* fondo ilustrado y difuminado; el velo oscuro mantiene legible el texto en cualquier tema */
 .uc-grande { position: relative; overflow: hidden; isolation: isolate; color: #fff; }
 .uc-grande::before { content: ""; position: absolute; inset: -16px; z-index: -2; background: center / cover no-repeat; filter: blur(5px); transition: transform .35s ease, filter .35s ease; }
@@ -25,7 +25,7 @@ body.pagina-cartas { --content-w: 1100px; }
 :root[data-movimiento="reducido"] .uc-grande::before { transition: none; }
 @media (prefers-reduced-motion: reduce) { .uc-grande, .uc-grande::before { transition: none; } }
 .uc-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-.uc-fila input[type="text"], #uc-codigo { font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 140px; text-transform: uppercase; }
+#uc-codigo { font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 140px; text-transform: uppercase; }
 .uc-rivales { display: flex; flex-wrap: wrap; gap: 6px; }
 .uc-rivales input { position: absolute; opacity: 0; pointer-events: none; }
 .uc-rivales span { display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 99px; cursor: pointer; }
@@ -38,8 +38,6 @@ body.pagina-cartas { --content-w: 1100px; }
 .uc-gente li .btn { margin-left: auto; }
 .uc-datos { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .uc-salas { max-height: 320px; overflow-y: auto; margin: 0; }
-#uc-cupo { font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
-#uc-cupo option { color: #111; background: #fff; }
 .uc-av { display: inline-grid; flex: none; }
 .uc-av > * { width: 34px; height: 34px; }
 

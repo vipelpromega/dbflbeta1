@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="css/beta.css">
   <link rel="stylesheet" href="css/mensajes.css">
   <link rel="stylesheet" href="css/advertencias.css">
+  <link rel="stylesheet" href="css/desplegable.css">
   <link rel="stylesheet" href="css/cartas.css">
   <link rel="stylesheet" href="css/moderno.css">
 </head>
@@ -102,7 +103,7 @@
           <h2 class="card-t" id="uc-t1">Crear sala</h2>
           <div class="uc-fila">
             <label class="uc-rot" for="uc-nombre">Nombre de la sala</label>
-            <input id="uc-nombre" maxlength="30" autocomplete="off">
+            <div class="f-box"><input class="f-input" id="uc-nombre" maxlength="30" autocomplete="off"></div>
           </div>
           <div class="uc-fila">
             <span class="uc-rot" id="uc-rot-vis">Tipo</span>
@@ -113,11 +114,11 @@
           </div>
           <div class="uc-fila" id="uc-privado" hidden>
             <label class="uc-rot" for="uc-clave">Contraseña</label>
-            <input id="uc-clave" type="password" minlength="4" maxlength="30" autocomplete="new-password" placeholder="De 4 a 30 caracteres">
+            <div class="f-box"><input class="f-input" id="uc-clave" type="password" minlength="4" maxlength="30" autocomplete="new-password" placeholder="De 4 a 30 caracteres"><button type="button" class="f-reveal" data-ver="uc-clave" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
           </div>
           <div class="uc-fila">
             <label class="uc-rot" for="uc-cupo">Jugadores</label>
-            <select id="uc-cupo"><option value="2">2 jugadores</option><option value="3">3 jugadores</option><option value="4" selected>4 jugadores</option></select>
+            <span class="desplegable"><select id="uc-cupo" aria-label="Jugadores"><option value="2">2 jugadores</option><option value="3">3 jugadores</option><option value="4" selected>4 jugadores</option></select></span>
           </div>
           <div class="uc-fila"><button class="btn" id="uc-crear" type="button">Crear sala</button></div>
         </section>
@@ -129,7 +130,7 @@
           <ul class="uc-gente uc-salas" id="uc-salas"></ul>
           <form class="uc-fila" id="uc-pass" hidden>
             <label class="uc-rot" for="uc-pass-clave" id="uc-pass-rot">Contraseña</label>
-            <input id="uc-pass-clave" type="password" maxlength="30" autocomplete="off">
+            <div class="f-box"><input class="f-input" id="uc-pass-clave" type="password" maxlength="30" autocomplete="off"><button type="button" class="f-reveal" data-ver="uc-pass-clave" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
             <button class="btn" type="submit">Entrar</button>
             <button class="btn secondary" type="button" id="uc-pass-no">Cancelar</button>
           </form>
@@ -177,6 +178,7 @@
   </div>
 
   <script src="js/cartas-efectos.js"></script>
+  <script src="js/desplegable.js"></script>
   <script src="js/cartas.js"></script>
   <script src="js/preferencias.js"></script>
 </body>

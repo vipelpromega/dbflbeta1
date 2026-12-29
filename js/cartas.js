@@ -246,7 +246,19 @@
     $("uc-pass-rot").textContent = t("Contraseña de") + " " + nombre;
     $("uc-pass").hidden = false; $("uc-pass-clave").value = ""; $("uc-pass-clave").focus();
   }
-  function cerrarClave() { codPass = null; $("uc-pass").hidden = true; $("uc-pass-clave").value = ""; }
+  function cerrarClave() { codPass = null; $("uc-pass").hidden = true; $("uc-pass-clave").value = ""; verClave("uc-pass-clave", false); }
+  // el ojo de los campos de contraseña
+  var OJO = document.querySelector("[data-ver]").innerHTML,
+    OJO_NO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A10.6 10.6 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9"/><path d="M6.6 6.7C3.7 8.4 2 12 2 12s3.5 6 10 6c1.6 0 3-.3 4.3-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  function verClave(id, ver) {
+    var b = document.querySelector('[data-ver="' + id + '"]');
+    $(id).type = ver ? "text" : "password";
+    b.setAttribute("aria-pressed", String(ver)); b.setAttribute("aria-label", t(ver ? "Ocultar contraseña" : "Mostrar contraseña"));
+    b.innerHTML = ver ? OJO_NO : OJO;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ver]"), function (b) {
+    b.addEventListener("click", function () { var id = b.dataset.ver; verClave(id, $(id).type === "password"); $(id).focus(); });
+  });
   function unirse(codigo, clave) {
     return entrar("codigo", { p_codigo: codigo, p_clave: clave || null }).then(function (x) {
       if (!x) return;
@@ -319,7 +331,7 @@
     var privada = elegido("uc-tipo") === "privada", clave = $("uc-clave").value;
     if (privada && (clave.length < 4 || clave.length > 30)) { err.textContent = t(ERR.clave_corta); $("uc-clave").focus(); return; }
     entrar("crear", { p_nombre: $("uc-nombre").value.trim(), p_visibilidad: privada ? "privada" : "todos", p_clave: privada ? clave : null, p_cupo: +$("uc-cupo").value })
-      .then(function (x) { if (x && x.ok) $("uc-clave").value = ""; });
+      .then(function (x) { if (x && x.ok) { $("uc-clave").value = ""; verClave("uc-clave", false); } });
   });
   // al entrar, dos tarjetas: «Crear» y «Buscar»
   function vista(v) {
