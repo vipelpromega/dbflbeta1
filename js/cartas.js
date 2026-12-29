@@ -319,7 +319,6 @@
   $("uc-nombre").placeholder = t("Sala de") + " " + ((A.usuario && A.usuario() || {}).nombre || t("Invitado"));
   $("uc-vis-sala").addEventListener("change", function () { accion("visibilidad", { p_carta: this.value }); });
   if (A.estado() !== "usuario") { var am = document.querySelector('input[name="uc-vis"][value="amigos"]'); am.disabled = true; am.parentNode.title = t("Las salas para amigos son solo para cuentas."); }
-  $("uc-compu").addEventListener("click", function () { entrar("compu", { p_bots: +document.querySelector('input[name="uc-bots"]:checked').value }); });
   $("uc-unir").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var c = $("uc-codigo").value.trim().toUpperCase(); if (c) entrar("codigo", { p_codigo: c });

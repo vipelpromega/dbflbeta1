@@ -9,10 +9,8 @@ body.pagina-cartas { --content-w: 1100px; }
 .uc-grande svg { width: clamp(56px, 10vw, 120px); height: clamp(56px, 10vw, 120px); fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
 .uc-grande-t { font-size: clamp(24px, 5vw, 44px); font-weight: 800; }
 .uc-grande-d { color: var(--muted); }
-.uc-vista { max-width: 640px; margin: 0 auto; }
+.uc-vista { width: 100%; box-sizing: border-box; margin: 0; }
 .uc-atras { margin-bottom: 14px; }
-.uc-aparte { margin-top: 22px; border-top: 1px solid var(--border); }
-.uc-aparte h3 { font-size: 15px; margin: 16px 0 0; }
 #uc-nombre { font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; flex: 1 1 200px; min-width: 0; }
 /* fondo ilustrado y difuminado; el velo oscuro mantiene legible el texto en cualquier tema */
 .uc-grande { position: relative; overflow: hidden; isolation: isolate; color: #fff; }
