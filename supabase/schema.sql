@@ -6522,8 +6522,11 @@ begin
   if not found then return; end if;
   select * into m from public.cartas_mesas where id = a.mesa for update;
   if m.estado = 'jugando' then
-    update public.cartas_asientos set jugador = null, avatar = null where mesa = a.mesa and puesto = a.puesto;
-    perform privado.cart_anotar(a.mesa, 'sale', a.puesto);
+    -- el asiento pasa a ser de la computadora, con su nombre; el de quien salió solo queda en el aviso
+    update public.cartas_asientos set jugador = null, avatar = null, nombre =
+      (select 'Computadora ' || s from generate_series(1, 4) s where not exists (select 1 from public.cartas_asientos where mesa = a.mesa and nombre = 'Computadora ' || s) order by s limit 1)
+      where mesa = a.mesa and puesto = a.puesto;
+    perform privado.cart_anotar(a.mesa, 'sale', a.puesto, a.nombre);
   else
     delete from public.cartas_asientos where mesa = a.mesa and puesto = a.puesto;
     update public.cartas_asientos set puesto = puesto - 1 where mesa = a.mesa and puesto > a.puesto;

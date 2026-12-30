@@ -82,7 +82,7 @@
     if (e.t === "pasa") return nom(e.p) + " " + t("pasó");
     if (e.t === "ultima") return nom(e.p) + ": " + t("¡Última carta!");
     if (e.t === "atrapado") return nom(e.p) + " " + t("atrapó a") + " " + nom(e.o) + " (+2)";
-    if (e.t === "sale") return nom(e.p) + " " + t("salió: ahora juega la computadora");
+    if (e.t === "sale") return (e.c || nom(e.p)) + " " + t("salió: ahora juega la computadora");
     return "";
   }
 
