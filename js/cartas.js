@@ -184,11 +184,19 @@
     if (!rivs.dataset.igual) for (var k = 1; k < m.jugadores.length; k++) {
       var j = m.jugadores[(m.yo + k) % m.jugadores.length];
       var caja = el("div", "uc-riv uc-en-" + LUGAR[k - 1] + (m.estado === "jugando" && m.turno === j.puesto ? " uc-toca" : ""));
-      var av = el("span", "uc-av"); A.avatarDe(av, { usuario: j.nombre, nombre: j.nombre, avatar: j.avatar });
+      // el nombre solo sale al pasar el puntero (o tocar) la foto
+      var quien = el("span", "uc-quien"), foto = el("span", "uc-foto-riv"), av = el("span", "uc-av");
+      A.avatarDe(av, { usuario: j.nombre, nombre: j.nombre, avatar: j.avatar });
+      var cuantas = j.cartas + " " + t(j.cartas === 1 ? "carta" : "cartas");
+      foto.tabIndex = 0; foto.dataset.nombre = j.nombre; foto.setAttribute("role", "img"); foto.setAttribute("aria-label", j.nombre);
+      foto.appendChild(av); quien.append(foto, el("span", "uc-cuantas", cuantas));
+      // su mano en abanico, mirando hacia el centro de la mesa
       var dorsos = el("span", "uc-dorsos"); dorsos.setAttribute("aria-hidden", "true");
-      for (var d = 0; d < Math.min(j.cartas, 8); d++) dorsos.appendChild(el("i"));
+      for (var d = 0, n = Math.min(j.cartas, 8); d < n; d++) {
+        var c = el("i"); c.style.setProperty("--a", (d - (n - 1) / 2) * 9 + "deg"); dorsos.appendChild(c);
+      }
       caja.dataset.puesto = j.puesto;
-      caja.append(av, el("strong", null, j.nombre), el("span", "uc-cuantas", j.cartas + " " + t(j.cartas === 1 ? "carta" : "cartas")), dorsos);
+      caja.append(quien, dorsos);
       rivs.appendChild(caja);
     }
     var pila = $("uc-cima"), seJugo = antes && antes.n !== m.n && m.evento && (m.evento.t === "juega" || m.evento.t === "gana");
