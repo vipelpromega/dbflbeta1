@@ -47,15 +47,25 @@ body.pagina-cartas { --content-w: 1100px; }
 .uc-sala-tipo { font-size: 13px; font-weight: 600; }
 .uc-publica { color: var(--ok); }
 .uc-privada { color: var(--danger); }
-.uc-fotos { grid-column: 1 / -1; display: flex; padding-top: 7px; }
+.uc-fotos { grid-column: 1 / -1; display: flex; }
 .uc-foto { position: relative; display: block; width: 36px; height: 36px; flex: none; box-sizing: border-box; border: 2px solid var(--border-2, var(--border)); border-radius: 50%; background: var(--panel); }
 .uc-foto + .uc-foto { margin-left: -12px; }
 .uc-foto > .avatar { width: 100%; height: 100%; font-size: 15px; }
 .uc-foto.uc-dueno { border-color: #f2b900; }
-.uc-corona { position: absolute; left: -5px; top: -10px; width: 18px; height: 14px; transform: rotate(-28deg); pointer-events: none; }
-.uc-corona svg { display: block; width: 100%; height: 100%; fill: #f2b900; stroke: #8a6a00; stroke-width: 1; stroke-linejoin: round; }
 .uc-mas { display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 .uc-sala-card .uc-cuantas { grid-column: 1 / -1; }
+.uc-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.uc-cab .card-t { margin: 0; }
+#uc-recargar { display: inline-flex; align-items: center; gap: 6px; }
+#uc-recargar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#uc-recargar.uc-girando svg { animation: uc-giro .5s linear infinite; }
+@keyframes uc-giro { to { transform: rotate(360deg); } }
+:root[data-movimiento="reducido"] #uc-recargar.uc-girando svg { animation: none; }
+.uc-flota { margin: auto; width: min(380px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-dialog); }
+.uc-flota::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); }
+.uc-flota h3 { margin: 0; font-style: italic; overflow-wrap: anywhere; }
+.uc-flota .nota { margin: 12px 0 0; }
+.uc-flota-botones { justify-content: flex-end; }
 .uc-av { display: inline-grid; flex: none; }
 .uc-av > * { width: 34px; height: 34px; }
 

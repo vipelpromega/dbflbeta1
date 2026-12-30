@@ -239,14 +239,36 @@
   }
 
   /* ---------- Lista de salas ---------- */
-  var firmaSalas = null, codPass = null;
-  // las salas privadas piden contraseña antes de entrar
-  function pedirClave(codigo, nombre) {
-    codPass = codigo;
-    $("uc-pass-rot").textContent = t("Contraseña de") + " " + nombre;
-    $("uc-pass").hidden = false; $("uc-pass-clave").value = ""; $("uc-pass-clave").focus();
+  var firmaSalas = null, codPass = null, reloj = null, expulsion = {}; // código → hasta cuándo no puedo volver
+  var flota = $("uc-flota");
+  // tarjeta flotante: pide la contraseña (conClave) o solo avisa
+  function abrirFlota(titulo, conClave) {
+    clearInterval(reloj);
+    $("uc-flota-t").textContent = titulo;
+    $("uc-pass-campo").hidden = !conClave; $("uc-pass-si").hidden = !conClave;
+    $("uc-pass-no").textContent = t(conClave ? "Cancelar" : "Cerrar");
+    $("uc-flota-msg").textContent = "";
+    if (!flota.open) flota.showModal();
   }
-  function cerrarClave() { codPass = null; $("uc-pass").hidden = true; $("uc-pass-clave").value = ""; verClave("uc-pass-clave", false); }
+  function pedirClave(codigo, nombre) {
+    abrirFlota(nombre, true); codPass = codigo;
+    $("uc-pass-clave").value = ""; $("uc-pass-clave").focus();
+  }
+  function avisoFlota(titulo, texto) { codPass = null; abrirFlota(titulo, false); $("uc-flota-msg").textContent = texto; }
+  // expulsado: cuánto falta para poder volver
+  function avisoExpulsion(nombre, seg) {
+    var fin = Date.now() + seg * 1000;
+    avisoFlota(nombre, "");
+    function pintarReloj() {
+      var s = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
+      $("uc-flota-msg").textContent = s ? t("Te expulsaron. Podrás volver en") + " " + Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2) : t("Ya puedes volver a entrar.");
+      if (!s) clearInterval(reloj);
+    }
+    pintarReloj(); reloj = setInterval(pintarReloj, 500);
+  }
+  function limpiarClave() { clearInterval(reloj); codPass = null; $("uc-pass-clave").value = ""; verClave("uc-pass-clave", false); }
+  function cerrarClave() { if (flota.open) flota.close(); limpiarClave(); }
+  flota.addEventListener("close", function () { if (!flota.open) limpiarClave(); }); // también con Escape
   // el ojo de los campos de contraseña
   var OJO = document.querySelector("[data-ver]").innerHTML,
     OJO_NO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A10.6 10.6 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9"/><path d="M6.6 6.7C3.7 8.4 2 12 2 12s3.5 6 10 6c1.6 0 3-.3 4.3-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
@@ -259,19 +281,29 @@
   Array.prototype.forEach.call(document.querySelectorAll("[data-ver]"), function (b) {
     b.addEventListener("click", function () { var id = b.dataset.ver; verClave(id, $(id).type === "password"); $(id).focus(); });
   });
-  function unirse(codigo, clave) {
+  function unirse(codigo, clave, nombre) {
+    var titulo = nombre || t("Sala") + " " + codigo;
     return entrar("codigo", { p_codigo: codigo, p_clave: clave || null }).then(function (x) {
       if (!x) return;
       if (x.ok) return cerrarClave();
-      if (x.error === "clave") { err.textContent = ""; pedirClave(codigo, codigo); }
-      else if (x.error === "clave_mal" || x.error === "clave_espera") $("uc-pass-clave").select();
-      else { cerrarClave(); firmaSalas = null; cargarSalas(); }
+      var texto = err.textContent;
+      if (x.error === "clave") { err.textContent = ""; pedirClave(codigo, titulo); }
+      else if (x.error === "clave_mal" || x.error === "clave_espera") { err.textContent = ""; $("uc-flota-msg").textContent = texto; $("uc-pass-clave").select(); }
+      else {
+        if (x.error === "vetado") { err.textContent = ""; avisoExpulsion(titulo, x.seg || 0); }
+        else if (x.error === "llena" || x.error === "empezada") { err.textContent = ""; avisoFlota(titulo, texto); }
+        else cerrarClave();
+        firmaSalas = null; cargarSalas();
+      }
     });
   }
   function cargarSalas() {
     return A.cartas("salas").then(function (r) {
       if (!r || !r.ok || M) return;
-      var firma = JSON.stringify(r.salas);
+      expulsion = {};
+      r.salas.forEach(function (s) { if (s.expulsado) expulsion[s.codigo] = Date.now() + s.expulsado * 1000; });
+      // los segundos que faltan no cuentan como cambio: si no, se redibujaría cada vez
+      var firma = JSON.stringify(r.salas, function (k, v) { return k === "expulsado" ? v > 0 : v; });
       if (firma === firmaSalas) return; // sin cambios no se redibuja (no se pierde el foco)
       firmaSalas = firma;
       var ul = $("uc-salas"); ul.replaceChildren();
@@ -279,19 +311,24 @@
       r.salas.forEach(function (s) { ul.appendChild(tarjetaSala(s)); });
     });
   }
-  var CORONA = '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 16 1 3l6 5 5-7 5 7 6-5-1 13z"/></svg>';
-  // una sala de la lista: nombre, tipo, fotos de quienes están (la de quien la creó, con corona) y cuántos caben
+  $("uc-recargar").addEventListener("click", function () {
+    var b = this; b.disabled = true; b.classList.add("uc-girando"); firmaSalas = null;
+    var listo = function () { setTimeout(function () { b.disabled = false; b.classList.remove("uc-girando"); }, 500); };
+    cargarSalas().then(listo, listo);
+  });
+  // una sala de la lista: nombre, tipo, fotos de quienes están (la de quien la creó, con borde dorado) y cuántos caben
   function tarjetaSala(s) {
     var li = el("li"), b = el("button", "uc-sala-card"); b.type = "button";
     var nombre = s.titulo || t("Sala de") + " " + s.nombre, privada = s.visibilidad === "privada";
     var tipo = t(privada ? "Privado" : "Público"), cuantos = s.jugadores + "/" + s.cupo + " " + t("jugadores");
+    var jugando = s.estado === "jugando", llena = s.jugadores >= s.cupo;
+    if (jugando) cuantos += " · " + t("En partida"); else if (llena) cuantos += " · " + t("Llena");
     var gente = s.gente || [{ nombre: s.nombre, avatar: s.avatar, dueno: true }]; // por si falta actualizar la base de datos
     var fotos = el("span", "uc-fotos");
     gente.slice(0, 4).forEach(function (j, i) {
       var f = el("span", "uc-foto" + (j.dueno ? " uc-dueno" : "")), av = el("span");
       A.avatarDe(av, { usuario: j.nombre, nombre: j.nombre, avatar: j.avatar });
       f.style.zIndex = String(10 - i); f.title = j.nombre; f.appendChild(av);
-      if (j.dueno) { var c = el("span", "uc-corona"); c.innerHTML = CORONA; f.appendChild(c); }
       fotos.appendChild(f);
     });
     if (gente.length > 4) fotos.appendChild(el("span", "uc-foto uc-mas", "+" + (gente.length - 4)));
@@ -299,7 +336,11 @@
     b.append(el("span", "uc-sala-nombre", nombre), el("span", "uc-sala-tipo " + (privada ? "uc-privada" : "uc-publica"), tipo), fotos, el("span", "uc-cuantas", cuantos));
     b.addEventListener("click", function () {
       err.textContent = "";
-      if (privada) pedirClave(s.codigo, nombre); else { cerrarClave(); unirse(s.codigo); }
+      var falta = Math.ceil(((expulsion[s.codigo] || 0) - Date.now()) / 1000);
+      if (falta > 0) avisoExpulsion(nombre, falta);
+      else if (llena) avisoFlota(nombre, t(ERR.llena));
+      else if (privada) pedirClave(s.codigo, nombre);
+      else unirse(s.codigo, null, nombre);
     });
     li.appendChild(b);
     return li;
@@ -367,9 +408,9 @@
   $("uc-clave").addEventListener("keydown", function (ev) { if (ev.key === "Enter") $("uc-crear").click(); });
   $("uc-pass").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var c = $("uc-pass-clave").value; if (codPass && c) unirse(codPass, c);
+    var c = $("uc-pass-clave").value; if (codPass && c) unirse(codPass, c, $("uc-flota-t").textContent);
   });
-  $("uc-pass-no").addEventListener("click", function () { cerrarClave(); err.textContent = ""; });
+  $("uc-pass-no").addEventListener("click", cerrarClave);
   $("uc-unir").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var c = $("uc-codigo").value.trim().toUpperCase(); if (c) { cerrarClave(); unirse(c); }

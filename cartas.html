@@ -125,21 +125,33 @@
 
         <section class="card uc-vista" id="uc-v-buscar" hidden aria-labelledby="uc-t5">
           <button type="button" class="btn secondary uc-atras">← Volver</button>
-          <h2 class="card-t" id="uc-t5">Salas abiertas</h2>
+          <div class="uc-cab">
+            <h2 class="card-t" id="uc-t5">Salas abiertas</h2>
+            <button type="button" class="btn secondary" id="uc-recargar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-.6 4"/><path d="M20 4v7h-7"/></svg><span>Recargar</span></button>
+          </div>
           <p class="nota" id="uc-vacio">No hay salas abiertas ahora mismo. Crea una.</p>
           <ul class="uc-salas" id="uc-salas"></ul>
-          <form class="uc-fila" id="uc-pass" hidden>
-            <label class="uc-rot" for="uc-pass-clave" id="uc-pass-rot">Contraseña</label>
-            <div class="f-box"><input class="f-input" id="uc-pass-clave" type="password" maxlength="30" autocomplete="off"><button type="button" class="f-reveal" data-ver="uc-pass-clave" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-            <button class="btn" type="submit">Entrar</button>
-            <button class="btn secondary" type="button" id="uc-pass-no">Cancelar</button>
-          </form>
           <form class="uc-fila" id="uc-unir">
             <input id="uc-codigo" aria-label="Código de sala" placeholder="Código" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn secondary" type="submit">Unirme</button>
           </form>
         </section>
       </div>
+
+      <dialog class="uc-flota" id="uc-flota" aria-labelledby="uc-flota-t">
+        <form id="uc-pass">
+          <h3 id="uc-flota-t"></h3>
+          <div class="uc-fila" id="uc-pass-campo">
+            <label class="uc-rot" for="uc-pass-clave">Contraseña</label>
+            <div class="f-box"><input class="f-input" id="uc-pass-clave" type="password" maxlength="30" autocomplete="off"><button type="button" class="f-reveal" data-ver="uc-pass-clave" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+          </div>
+          <p class="nota" id="uc-flota-msg" role="status"></p>
+          <div class="uc-fila uc-flota-botones">
+            <button class="btn secondary" type="button" id="uc-pass-no">Cancelar</button>
+            <button class="btn" type="submit" id="uc-pass-si">Entrar</button>
+          </div>
+        </form>
+      </dialog>
 
       <section class="card uc-sala" id="uc-sala" hidden aria-labelledby="uc-t4">
         <h2 class="card-t" id="uc-t4">Sala</h2>

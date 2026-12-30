@@ -6344,7 +6344,7 @@ create table if not exists public.cartas_mesas (
   intentos  int not null default 0,
   bloqueo   timestamptz,    -- tras muchos fallos no se aceptan contraseñas un rato
   cupo      int not null default 4 check (cupo between 2 and 4),
-  vetados   uuid[] not null default '{}',
+  vetos     jsonb not null default '{}',   -- expulsados: {jugador: hasta cuándo no puede volver}
   estado    text not null default 'espera' check (estado in ('espera', 'jugando', 'terminada')),
   mazo      text[] not null default '{}',
   descarte  text[] not null default '{}',
@@ -6379,7 +6379,8 @@ delete from public.cartas_mesas where visibilidad not in ('todos', 'privada');
 alter table public.cartas_mesas alter column visibilidad set default 'privada';
 alter table public.cartas_mesas add constraint cartas_mesas_visibilidad_check check (visibilidad in ('todos', 'privada'));
 alter table public.cartas_mesas add column if not exists cupo int not null default 4 check (cupo between 2 and 4);
-alter table public.cartas_mesas add column if not exists vetados uuid[] not null default '{}';
+alter table public.cartas_mesas add column if not exists vetos jsonb not null default '{}';
+alter table public.cartas_mesas drop column if exists vetados;   -- antes la expulsión era para siempre
 alter table public.cartas_mesas drop column if exists publica;
 drop function if exists public.cartas_entrar(text, text, text, int);
 drop function if exists public.cartas_entrar(text, text, text, int, text, int);
@@ -6616,7 +6617,7 @@ begin
 end $$;
 revoke all on function privado.cart_anfitrion(uuid), privado.cart_limpiar() from public, anon, authenticated;
 
--- Salas que esperan jugadores: las públicas y las privadas (estas piden contraseña al entrar)
+-- Salas que esperan jugadores y salas llenas (públicas y privadas). «expulsado» = segundos que me faltan para poder volver
 create or replace function public.cartas_salas(p_token text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare yo uuid;
@@ -6625,19 +6626,21 @@ begin
   if yo is null and coalesce(p_token, '') <> '' then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   perform privado.cart_limpiar();
   return jsonb_build_object('ok', true, 'salas', coalesce((
-    select jsonb_agg(x.sala order by x.ult desc) from (
-      select t.ult_mov as ult,
+    select jsonb_agg(x.sala order by x.libre desc, x.ult desc) from (
+      select t.ult_mov as ult, t.estado = 'espera' and (select count(*) from public.cartas_asientos s where s.mesa = t.id) < t.cupo as libre,
              jsonb_build_object('codigo', t.codigo, 'titulo', t.nombre, 'visibilidad', t.visibilidad, 'cupo', t.cupo, 'nombre', h.nombre, 'avatar', h.avatar,
                'jugadores', (select count(*) from public.cartas_asientos s where s.mesa = t.id),
+               'estado', t.estado,
+               'expulsado', greatest(0, coalesce(ceil(extract(epoch from (t.vetos ->> yo::text)::timestamptz - now())), 0))::int,
                -- fotos de la sala: primero quien la creó (anfitrión), después el resto por puesto
                'gente', (select jsonb_agg(jsonb_build_object('nombre', s.nombre, 'avatar', s.avatar, 'dueno', s.jugador is not distinct from privado.cart_anfitrion(t.id))
                           order by s.jugador is not distinct from privado.cart_anfitrion(t.id) desc, s.puesto)
                           from public.cartas_asientos s where s.mesa = t.id)) as sala
         from public.cartas_mesas t
         join lateral (select nombre, avatar from public.cartas_asientos s where s.mesa = t.id and s.jugador is not null order by puesto limit 1) h on true
-       where t.estado = 'espera' and (t.visibilidad = 'todos' or t.clave is not null) and not coalesce(yo = any(t.vetados), false)
-         and (select count(*) from public.cartas_asientos s where s.mesa = t.id) < t.cupo
-       order by t.ult_mov desc limit 30) x), '[]'::jsonb));
+       where (t.visibilidad = 'todos' or t.clave is not null)
+         and (t.estado = 'espera' or (select count(*) from public.cartas_asientos s where s.mesa = t.id) >= t.cupo)
+       order by libre desc, t.ult_mov desc limit 30) x), '[]'::jsonb));
 end $$;
 
 -- Sentarse: 'crear' (sala nueva), 'codigo' (entrar a una, de la lista o con su código), 'compu' (contra p_bots computadoras)
@@ -6663,7 +6666,8 @@ begin
     select * into m from public.cartas_mesas where codigo = upper(btrim(coalesce(p_codigo, ''))) for update;
     if not found then return jsonb_build_object('ok', false, 'error', 'codigo'); end if;
     if exists (select 1 from public.cartas_asientos where mesa = m.id and jugador = yo) then return privado.cart_vista(yo); end if;
-    if yo = any(m.vetados) then return jsonb_build_object('ok', false, 'error', 'vetado'); end if;
+    if (m.vetos ->> yo::text)::timestamptz > now() then
+      return jsonb_build_object('ok', false, 'error', 'vetado', 'seg', ceil(extract(epoch from (m.vetos ->> yo::text)::timestamptz - now()))::int); end if;
     if m.estado = 'jugando' then return jsonb_build_object('ok', false, 'error', 'empezada'); end if;
     if (select count(*) from public.cartas_asientos where mesa = m.id) >= m.cupo then return jsonb_build_object('ok', false, 'error', 'llena'); end if;
     if m.clave is not null then
@@ -6751,7 +6755,7 @@ begin
       select * into fuera from public.cartas_asientos where mesa = m.id and puesto::text = p_carta;
       if not anfitrion or m.estado = 'jugando' or not found or fuera.puesto = a.puesto then e := 'no_puedes';
       elsif fuera.jugador is not null then
-        update public.cartas_mesas set vetados = vetados || fuera.jugador where id = m.id;
+        update public.cartas_mesas set vetos = vetos || jsonb_build_object(fuera.jugador::text, now() + interval '5 minutes') where id = m.id;
         perform privado.cart_sacar(fuera.jugador);
       else
         delete from public.cartas_asientos where mesa = m.id and puesto = fuera.puesto;
