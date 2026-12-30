@@ -428,12 +428,14 @@
     if (M && M.pendiente === M.yo) return void accion("ultima");
     avisoUltima = !avisoUltima; this.setAttribute("aria-pressed", String(avisoUltima));
   });
-  $("uc-copiar").addEventListener("click", function () {
-    var enlace = location.origin + location.pathname + "#mesa=" + M.codigo;
-    function aMano() { err.textContent = t("Copia este enlace:") + " " + enlace; }
+  // copia al portapapeles; si el navegador no deja, lo muestra para copiarlo a mano
+  function copiar(texto, listo, amano) {
+    function aMano() { err.textContent = t(amano) + " " + texto; }
     if (!navigator.clipboard) return aMano();
-    navigator.clipboard.writeText(enlace).then(function () { err.textContent = t("Enlace copiado."); }, aMano);
-  });
+    navigator.clipboard.writeText(texto).then(function () { err.textContent = t(listo); }, aMano);
+  }
+  $("uc-copiar").addEventListener("click", function () { copiar(location.origin + location.pathname + "#mesa=" + M.codigo, "Enlace copiado.", "Copia este enlace:"); });
+  $("uc-copiar-cod").addEventListener("click", function () { copiar(M.codigo, "Código copiado.", "Copia este código:"); });
 
   function leerEnlace() {
     var s = location.hash.match(/^#mesa=([A-Za-z0-9]{6})$/);
