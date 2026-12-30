@@ -276,18 +276,33 @@
       firmaSalas = firma;
       var ul = $("uc-salas"); ul.replaceChildren();
       $("uc-vacio").hidden = r.salas.length > 0;
-      r.salas.forEach(function (s) {
-        var li = el("li"), av = el("span", "uc-av"), datos = el("span", "uc-datos"), nombre = s.titulo || t("Sala de") + " " + s.nombre;
-        A.avatarDe(av, { usuario: s.nombre, nombre: s.nombre, avatar: s.avatar });
-        datos.append(el("strong", null, nombre), el("span", "uc-cuantas", s.jugadores + "/" + s.cupo + " · " + (s.visibilidad === "privada" ? "🔒 " + t("Privada") : t("Pública"))));
-        var b = el("button", "btn secondary", t("Unirme")); b.type = "button"; b.setAttribute("aria-label", t("Unirme") + ": " + nombre);
-        b.addEventListener("click", function () {
-          err.textContent = "";
-          if (s.visibilidad === "privada") pedirClave(s.codigo, nombre); else { cerrarClave(); unirse(s.codigo); }
-        });
-        li.append(av, datos, b); ul.appendChild(li);
-      });
+      r.salas.forEach(function (s) { ul.appendChild(tarjetaSala(s)); });
     });
+  }
+  var CORONA = '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 16 1 3l6 5 5-7 5 7 6-5-1 13z"/></svg>';
+  // una sala de la lista: nombre, tipo, fotos de quienes están (la de quien la creó, con corona) y cuántos caben
+  function tarjetaSala(s) {
+    var li = el("li"), b = el("button", "uc-sala-card"); b.type = "button";
+    var nombre = s.titulo || t("Sala de") + " " + s.nombre, privada = s.visibilidad === "privada";
+    var tipo = t(privada ? "Privado" : "Público"), cuantos = s.jugadores + "/" + s.cupo + " " + t("jugadores");
+    var gente = s.gente || [{ nombre: s.nombre, avatar: s.avatar, dueno: true }]; // por si falta actualizar la base de datos
+    var fotos = el("span", "uc-fotos");
+    gente.slice(0, 4).forEach(function (j, i) {
+      var f = el("span", "uc-foto" + (j.dueno ? " uc-dueno" : "")), av = el("span");
+      A.avatarDe(av, { usuario: j.nombre, nombre: j.nombre, avatar: j.avatar });
+      f.style.zIndex = String(10 - i); f.title = j.nombre; f.appendChild(av);
+      if (j.dueno) { var c = el("span", "uc-corona"); c.innerHTML = CORONA; f.appendChild(c); }
+      fotos.appendChild(f);
+    });
+    if (gente.length > 4) fotos.appendChild(el("span", "uc-foto uc-mas", "+" + (gente.length - 4)));
+    b.setAttribute("aria-label", t("Unirme") + ": " + nombre + ", " + tipo + ", " + cuantos);
+    b.append(el("span", "uc-sala-nombre", nombre), el("span", "uc-sala-tipo " + (privada ? "uc-privada" : "uc-publica"), tipo), fotos, el("span", "uc-cuantas", cuantos));
+    b.addEventListener("click", function () {
+      err.textContent = "";
+      if (privada) pedirClave(s.codigo, nombre); else { cerrarClave(); unirse(s.codigo); }
+    });
+    li.appendChild(b);
+    return li;
   }
 
   function pintarSala(m) {

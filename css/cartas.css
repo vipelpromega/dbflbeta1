@@ -37,7 +37,25 @@ body.pagina-cartas { --content-w: 1100px; }
 .uc-gente li { display: flex; align-items: center; gap: 10px; }
 .uc-gente li .btn { margin-left: auto; }
 .uc-datos { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.uc-salas { max-height: 320px; overflow-y: auto; margin: 0; }
+.uc-salas { list-style: none; max-height: 420px; overflow-y: auto; margin: 14px 0 0; padding: 2px; display: flex; flex-direction: column; gap: 10px; }
+/* las tarjetas de «Crear sala» y «Salas abiertas» no suben al pasar el puntero */
+.uc-vista:hover { transform: none; }
+.uc-sala-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; width: 100%; box-sizing: border-box; padding: 12px 14px; font: inherit; color: var(--text); text-align: left; background: var(--subtle-hover); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.uc-sala-card:hover { border-color: var(--accent); }
+.uc-sala-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.uc-sala-nombre { font-style: italic; font-weight: 600; overflow-wrap: anywhere; }
+.uc-sala-tipo { font-size: 13px; font-weight: 600; }
+.uc-publica { color: var(--ok); }
+.uc-privada { color: var(--danger); }
+.uc-fotos { grid-column: 1 / -1; display: flex; padding-top: 7px; }
+.uc-foto { position: relative; display: block; width: 36px; height: 36px; flex: none; box-sizing: border-box; border: 2px solid var(--border-2, var(--border)); border-radius: 50%; background: var(--panel); }
+.uc-foto + .uc-foto { margin-left: -12px; }
+.uc-foto > .avatar { width: 100%; height: 100%; font-size: 15px; }
+.uc-foto.uc-dueno { border-color: #f2b900; }
+.uc-corona { position: absolute; left: -5px; top: -10px; width: 18px; height: 14px; transform: rotate(-28deg); pointer-events: none; }
+.uc-corona svg { display: block; width: 100%; height: 100%; fill: #f2b900; stroke: #8a6a00; stroke-width: 1; stroke-linejoin: round; }
+.uc-mas { display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.uc-sala-card .uc-cuantas { grid-column: 1 / -1; }
 .uc-av { display: inline-grid; flex: none; }
 .uc-av > * { width: 34px; height: 34px; }
 

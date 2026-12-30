@@ -6628,7 +6628,11 @@ begin
     select jsonb_agg(x.sala order by x.ult desc) from (
       select t.ult_mov as ult,
              jsonb_build_object('codigo', t.codigo, 'titulo', t.nombre, 'visibilidad', t.visibilidad, 'cupo', t.cupo, 'nombre', h.nombre, 'avatar', h.avatar,
-               'jugadores', (select count(*) from public.cartas_asientos s where s.mesa = t.id)) as sala
+               'jugadores', (select count(*) from public.cartas_asientos s where s.mesa = t.id),
+               -- fotos de la sala: primero quien la creó (anfitrión), después el resto por puesto
+               'gente', (select jsonb_agg(jsonb_build_object('nombre', s.nombre, 'avatar', s.avatar, 'dueno', s.jugador is not distinct from privado.cart_anfitrion(t.id))
+                          order by s.jugador is not distinct from privado.cart_anfitrion(t.id) desc, s.puesto)
+                          from public.cartas_asientos s where s.mesa = t.id)) as sala
         from public.cartas_mesas t
         join lateral (select nombre, avatar from public.cartas_asientos s where s.mesa = t.id and s.jugador is not null order by puesto limit 1) h on true
        where t.estado = 'espera' and (t.visibilidad = 'todos' or t.clave is not null) and not coalesce(yo = any(t.vetados), false)
