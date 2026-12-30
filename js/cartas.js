@@ -177,12 +177,13 @@
     if (miTurno && antes && antes.turno !== m.yo && document.hidden) A.sonar("turno");
     if (antes && antes.estado === "espera" && document.hidden) A.sonar("aviso");
 
-    // rivales en el orden en que les toca, empezando por quien va después de mí
+    // rivales alrededor de la mesa, yo abajo; en sentido horario en el orden en que les toca
+    var LUGAR = { 2: ["arriba"], 3: ["esq-izq", "esq-der"], 4: ["izq", "arriba", "der"] }[m.jugadores.length] || [];
     var rivs = $("uc-rivs"), firmaRivs = JSON.stringify([m.yo, m.turno, m.estado, m.jugadores]);
     if (rivs.dataset.firma === firmaRivs) rivs.dataset.igual = "1"; else { delete rivs.dataset.igual; rivs.dataset.firma = firmaRivs; rivs.replaceChildren(); }
     if (!rivs.dataset.igual) for (var k = 1; k < m.jugadores.length; k++) {
       var j = m.jugadores[(m.yo + k) % m.jugadores.length];
-      var caja = el("div", "uc-riv" + (m.estado === "jugando" && m.turno === j.puesto ? " uc-toca" : ""));
+      var caja = el("div", "uc-riv uc-en-" + LUGAR[k - 1] + (m.estado === "jugando" && m.turno === j.puesto ? " uc-toca" : ""));
       var av = el("span", "uc-av"); A.avatarDe(av, { usuario: j.nombre, nombre: j.nombre, avatar: j.avatar });
       var dorsos = el("span", "uc-dorsos"); dorsos.setAttribute("aria-hidden", "true");
       for (var d = 0; d < Math.min(j.cartas, 8); d++) dorsos.appendChild(el("i"));
